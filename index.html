@@ -1047,7 +1047,7 @@ function renderSolo() {
   function tempProjectionNote(proj, t, tempMin) {
     // Within 10°F of the bottle's lower limit — honest uncertainty note
     if (t <= tempMin + 10) {
-      return `⚠️ Near the edge of this bottle's tested range — projection behavior here is an estimate. Try it and report back so we can dial this in.`;
+      return `⚠️ Near the edge of this bottle's listed range — projection behavior here is an estimate. Try it and report back so we can dial this in.`;
     }
     if (t >= 80) {
       if (proj === 'Very Strong') return '🔥 Very strong at this heat — one spray is enough. It will project further than usual.';
@@ -1288,7 +1288,7 @@ document.addEventListener('click', e => {
   }
 });
 
-// ── Curated pairings (hand-tested, show first) ──
+// ── Curated pairings (hand-picked, show first) ──
 // Format: [baseId, accentId, note, tempMin, tempMax]
 const CURATED = [
   // From your actual wardrobe sessions
@@ -1432,7 +1432,7 @@ function renderCombos() {
     if (seenNames.has(name)) return;
     seenNames.add(name);
     combos.push({
-      type: 'layer', label: '✓ Tested Combo', curated: true,
+      type: 'layer', label: 'Curated Pairing', curated: true,
       name, sub: `${base.house} · ${acc.house}`,
       baseName: base.name, baseHouse: base.house,
       accName: acc.name,   accHouse: acc.house,
