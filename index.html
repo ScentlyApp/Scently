@@ -1267,16 +1267,24 @@ function removeFromWardrobe(id) {
   renderWardrobe();
 }
 
+const SEARCH_ALIASES = {
+  'tf-ebene-fume': 'ebony fume ebene fume ebony smoke',
+  'tf-bois-marocain': 'bois moroccan moroccan wood marocain',
+  'tfpb-bois-pacifique': 'pacific wood bois pacific'
+};
+function searchNorm(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function onSearch() {
-  const q = document.getElementById('wardrobeSearch').value.toLowerCase().trim();
+  const q = searchNorm(document.getElementById('wardrobeSearch').value);
   const dd = document.getElementById('wardrobeDropdown');
   if (!q) { dd.classList.remove('open'); return; }
-  const matches = CATALOG.filter(f =>
-    f.name.toLowerCase().includes(q) ||
-    f.house.toLowerCase().includes(q) ||
-    f.family.toLowerCase().includes(q) ||
-    (f.celeb && f.celeb.toLowerCase().includes(q))
-  ).slice(0, 12);
+  const words = q.split(' ');
+  const matches = CATALOG.filter(f => {
+    const hay = searchNorm([f.house, f.name, f.family, f.celeb || '', SEARCH_ALIASES[f.id] || ''].join(' '));
+    return words.every(w => hay.includes(w));
+  }).slice(0, 12);
   if (!matches.length) { dd.classList.remove('open'); return; }
   dd.innerHTML = matches.map(f =>
     `<div class="dropdown-item" onclick="addToWardrobe('${f.id}')">
