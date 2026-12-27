@@ -1,0 +1,1863 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Scently</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a24;
+    --surface2: #22222f;
+    --border: #2e2e3f;
+    --accent: #c89b6e;
+    --accent2: #8b6914;
+    --fg: #e8e4de;
+    --fg2: #9b9690;
+    --fg3: #6b6762;
+    --green: #4caf78;
+    --red: #e05a5a;
+    --pill-base: #2a1f3d;
+    --pill-accent: #3d2a1f;
+    --pill-either: #1f2d2a;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Inter', system-ui, sans-serif;
+    min-height: 100vh;
+    padding-left: max(16px, env(safe-area-inset-left,0px));
+    padding-right: max(16px, env(safe-area-inset-right,0px));
+    padding-block: 0;
+  }
+
+
+  /* ── Account ── */
+  #acct { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:12px; color:var(--fg2); flex-wrap:wrap; }
+  #acct .acct-email { color:var(--fg); overflow:hidden; text-overflow:ellipsis; max-width:60vw; }
+  #authModal { position:fixed; inset:0; background:rgba(0,0,0,.65); display:none; align-items:center; justify-content:center; z-index:300; padding:16px; }
+  #authModal.open { display:flex; }
+  #authModal .box { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:22px; width:100%; max-width:360px; }
+  #authModal h2 { font-size:18px; margin-bottom:4px; }
+  #authModal p.sub { font-size:12px; color:var(--fg2); margin-bottom:14px; line-height:1.5; }
+  #authModal input { width:100%; padding:10px 12px; margin-bottom:10px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; color:var(--fg); font-size:16px; }
+  #authMsg { font-size:12px; min-height:16px; margin:4px 0 10px; color:var(--red); }
+  #authMsg.ok { color:var(--green); }
+  #authModal .row { display:flex; gap:8px; flex-wrap:wrap; }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, #0f0f13 0%, #1a1424 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 24px 16px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-inner { max-width: 900px; margin: 0 auto; }
+  .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .logo-icon { font-size: 24px; }
+  .logo h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; color: var(--fg); }
+  .logo span { color: var(--accent); }
+  .tagline { font-size: 12px; color: var(--fg3); letter-spacing: 0.5px; text-transform: uppercase; }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex; gap: 2px; margin: 16px 0 0;
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE/Edge */
+    /* pull the tab bar edge-to-edge so it scrolls past the body padding */
+    margin-left: calc(-1 * max(16px, env(safe-area-inset-left,0px)));
+    margin-right: calc(-1 * max(16px, env(safe-area-inset-right,0px)));
+    padding-left: max(16px, env(safe-area-inset-left,0px));
+    padding-right: max(16px, env(safe-area-inset-right,0px));
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    padding: 8px 18px; border-radius: 8px 8px 0 0;
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    color: var(--fg3); background: transparent; border: none;
+    border-bottom: 2px solid transparent;
+    transition: color .2s, border-color .2s;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab:hover:not(.active) { color: var(--fg2); }
+
+  /* ── Main layout ── */
+  main { max-width: 900px; margin: 0 auto; padding: 24px 0 60px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 13px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.8px; color: var(--accent); margin-bottom: 14px;
+  }
+
+  /* ── Wardrobe search ── */
+  .search-wrap { position: relative; }
+  .search-input {
+    width: 100%; padding: 12px 16px; border-radius: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--fg); font-size: 14px; outline: none;
+    transition: border-color .2s;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--fg3); }
+  .dropdown {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; max-height: 240px; overflow-y: auto;
+    z-index: 200; display: none;
+  }
+  .dropdown.open { display: block; }
+  .dropdown-item {
+    padding: 10px 16px; cursor: pointer; font-size: 13px;
+    border-bottom: 1px solid var(--border);
+    transition: background .15s;
+  }
+  .dropdown-item:last-child { border-bottom: none; }
+  .dropdown-item:hover { background: var(--border); }
+  .dropdown-item .di-house { font-size: 11px; color: var(--fg3); }
+
+  /* ── Wardrobe chips ── */
+  .wardrobe-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; min-height: 24px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 20px;
+    background: var(--surface2); border: 1px solid var(--border);
+    font-size: 12px; color: var(--fg2);
+  }
+  .chip-remove {
+    cursor: pointer; color: var(--fg3); font-size: 14px; line-height: 1;
+    background: none; border: none; color: var(--fg3);
+    transition: color .15s;
+  }
+  .chip-remove:hover { color: var(--red); }
+  .empty-wardrobe { font-size: 13px; color: var(--fg3); font-style: italic; }
+
+  /* ── Weather bar ── */
+  .weather-bar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 18px; border-radius: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+  }
+  .temp-display { font-size: 32px; font-weight: 700; color: var(--accent); }
+  .temp-meta { flex: 1; }
+  .temp-label { font-size: 11px; color: var(--fg3); text-transform: uppercase; letter-spacing: 0.5px; }
+  .temp-band { font-size: 13px; color: var(--fg2); margin-top: 2px; }
+  .temp-slider-wrap { flex: 1; }
+  .temp-slider-label { font-size: 11px; color: var(--fg3); margin-bottom: 6px; }
+  input[type=range] {
+    width: 100%; accent-color: var(--accent);
+    -webkit-appearance: none; appearance: none;
+    height: 4px; border-radius: 2px;
+    background: var(--border); outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px;
+    border-radius: 50%; background: var(--accent); cursor: pointer;
+  }
+  .weather-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .btn {
+    padding: 9px 16px; border-radius: 8px; border: none; cursor: pointer;
+    font-size: 13px; font-weight: 500; transition: opacity .2s;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn-primary { background: var(--accent); color: #0f0f13; }
+  .btn-secondary { background: var(--surface2); border: 1px solid var(--border); color: var(--fg2); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  /* ── Combo results ── */
+  .combos-grid { display: grid; gap: 12px; }
+  .combo-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px;
+    transition: border-color .2s;
+  }
+  .combo-card:hover { border-color: var(--accent2); }
+  .combo-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .combo-badge {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.8px; padding: 3px 8px; border-radius: 4px;
+  }
+  .badge-solo { background: #2a2a3d; color: #9090cc; }
+  .badge-layer { background: #1f2d1f; color: #80c080; }
+  .badge-curated { background: #2a1f0a; color: var(--accent); }
+  .badge-community { background: #0a2a1a; color: #4caf78; }
+  .curated-card { border-color: var(--accent2); }
+  .community-card { border-color: #2a5a3a; }
+
+  /* ── Community banner ── */
+  .community-banner {
+    display: flex; gap: 14px; align-items: flex-start;
+    background: linear-gradient(135deg, #1a1424 0%, #0f1a14 100%);
+    border: 1px solid #2a3a2a; border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 16px;
+  }
+  .community-banner-icon { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+  .community-banner-title { font-size: 13px; font-weight: 600; color: var(--green); margin-bottom: 4px; }
+  .community-banner-body { font-size: 12px; color: var(--fg2); line-height: 1.6; }
+  .community-banner-close {
+    background: none; border: none; color: var(--fg3); cursor: pointer;
+    font-size: 14px; padding: 2px 4px; margin-left: auto; flex-shrink: 0;
+    transition: color .15s;
+  }
+  .community-banner-close:hover { color: var(--fg); }
+
+  /* ── Layering steps ── */
+  .layer-steps {
+    display: flex; align-items: stretch; gap: 0;
+    margin: 12px 0 10px; border-radius: 8px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .layer-step {
+    flex: 1; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .layer-step-base { background: var(--pill-base); }
+  .layer-step-acc  { background: var(--pill-accent); }
+  .layer-step-arrow {
+    display: flex; align-items: center; justify-content: center;
+    padding: 0 6px; background: var(--surface2);
+    color: var(--fg3); font-size: 16px; flex-shrink: 0;
+  }
+  .layer-step-num {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.8px; opacity: 0.6;
+  }
+  .layer-step-base .layer-step-num { color: #a090d0; }
+  .layer-step-acc  .layer-step-num { color: #d0a060; }
+  .layer-step-name { font-size: 13px; font-weight: 600; color: var(--fg); }
+  .layer-step-house { font-size: 11px; color: var(--fg3); }
+
+  /* ── Combo rating ── */
+  .combo-rating {
+    display: flex; align-items: center; gap: 10px;
+    margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .rating-label { font-size: 11px; color: var(--fg3); flex: 1; }
+  .rating-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 10px; cursor: pointer;
+    font-size: 13px; color: var(--fg2); transition: background .15s, color .15s;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .rating-btn:hover { background: var(--border); }
+  .rating-btn.voted-up { background: #0a2a1a; border-color: #2a5a3a; color: #4caf78; }
+  .rating-btn.voted-down { background: #2a0a0a; border-color: #5a2a2a; color: var(--red); }
+  .rating-count { font-size: 11px; color: var(--fg3); min-width: 20px; }
+  .combo-name { font-size: 15px; font-weight: 600; color: var(--fg); }
+  .combo-sub { font-size: 12px; color: var(--fg3); margin-top: 1px; }
+  .combo-desc { font-size: 13px; color: var(--fg2); margin-bottom: 10px; line-height: 1.5; }
+  .combo-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .tag {
+    font-size: 11px; padding: 3px 8px; border-radius: 4px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--fg3);
+  }
+  /* Tag categories — each type has its own color lane */
+  .tag-family   { background: #1a1a2e; border: 1px solid #3a3a5a; color: #a0a0e0; } /* purple — scent family */
+  .tag-weight   { background: #1e1a14; border: 1px solid #4a3a24; color: #c0a060; } /* gold — weight */
+  .tag-proj     { background: #1a2a1a; border: 1px solid #2a4a2a; color: #70c080; } /* green — projection */
+  .tag-occasion { background: #1a2030; border: 1px solid #2a3a50; color: #7090c0; } /* blue — occasion */
+  .tag-role-base { background: var(--pill-base); border-color: #3d2d5a; color: #b090d0; }
+  .tag-role-accent { background: var(--pill-accent); border-color: #5a3d2d; color: #d0a070; }
+  .tag-role-either { background: var(--pill-either); border-color: #2d4a3d; color: #70c090; }
+  .no-results {
+    text-align: center; padding: 40px 20px; color: var(--fg3); font-size: 14px;
+  }
+  .no-results strong { display: block; font-size: 16px; color: var(--fg2); margin-bottom: 8px; }
+
+  /* ── Wear Report ── */
+  .wear-btn {
+    margin-top: 12px; width: 100%; padding: 8px; border-radius: 8px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--fg3); font-size: 12px; font-weight: 500; cursor: pointer;
+    transition: border-color .2s, color .2s;
+  }
+  .wear-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .wear-form {
+    margin-top: 12px; padding: 14px; border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    display: none;
+  }
+  .wear-form.open { display: block; }
+  .wear-form-title { font-size: 12px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 10px; }
+  .wear-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .wear-label { font-size: 12px; color: var(--fg3); min-width: 80px; }
+  .wear-select, .wear-textarea {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--fg); border-radius: 6px; font-size: 12px; padding: 6px 8px;
+    font-family: inherit;
+  }
+  .wear-select { flex: 1; min-width: 100px; }
+  .wear-textarea { width: 100%; min-height: 60px; resize: vertical; margin-top: 4px; }
+  .wear-stars { display: flex; gap: 4px; }
+  .wear-star { font-size: 16px; cursor: pointer; color: var(--fg3); transition: color .15s; }
+  .wear-star.lit { color: var(--accent); }
+  .wear-submit {
+    margin-top: 10px; padding: 7px 16px; border-radius: 6px;
+    background: var(--accent); color: #0f0f13; font-size: 12px;
+    font-weight: 600; border: none; cursor: pointer;
+  }
+  .wear-reports { margin-top: 12px; }
+  .wear-report-item {
+    padding: 10px 12px; border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    margin-bottom: 6px; font-size: 12px;
+  }
+  .wear-report-meta { color: var(--fg3); margin-bottom: 4px; }
+  .wear-report-note { color: var(--fg2); line-height: 1.5; }
+  .wear-report-stars { color: var(--accent); font-size: 11px; margin-top: 3px; }
+
+  /* ── Buy next ── */
+  .buy-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px; margin-bottom: 10px;
+  }
+  .buy-name { font-size: 15px; font-weight: 600; }
+  .buy-house { font-size: 12px; color: var(--fg3); margin-bottom: 6px; }
+  .buy-reason { font-size: 13px; color: var(--fg2); line-height: 1.5; }
+  .buy-desc { font-size: 12px; color: var(--accent); margin-top: 6px; font-style: italic; }
+
+  /* ── Tooltip ── */
+  .tooltip-wrap { display: inline-block; position: relative; }
+  .tooltip-trigger {
+    cursor: pointer; border-bottom: 1px dotted var(--accent);
+    color: inherit; text-decoration: none;
+  }
+  .tooltip-box {
+    display: none; position: absolute; bottom: calc(100% + 8px); left: 50%;
+    transform: translateX(-50%); min-width: 200px; max-width: 260px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; font-size: 12px;
+    color: var(--fg2); line-height: 1.5; z-index: 300;
+    pointer-events: none;
+  }
+  .tooltip-box::after {
+    content: ''; position: absolute; top: 100%; left: 50%;
+    transform: translateX(-50%); border: 6px solid transparent;
+    border-top-color: var(--border);
+  }
+  .tooltip-wrap:hover .tooltip-box,
+  .tooltip-wrap:focus-within .tooltip-box { display: block; }
+
+  /* ── Suggest form ── */
+  .suggest-form { display: flex; flex-direction: column; gap: 12px; }
+  .form-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .form-field { flex: 1; min-width: 160px; }
+  label { display: block; font-size: 11px; color: var(--fg3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
+  input[type=text], textarea, select {
+    width: 100%; padding: 10px 14px; border-radius: 8px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--fg); font-size: 13px; outline: none;
+    transition: border-color .2s;
+  }
+  input[type=text]:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { min-height: 80px; resize: vertical; font-family: inherit; }
+  .suggest-log { margin-top: 20px; }
+  .suggest-log-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px; border-radius: 8px;
+    background: var(--surface2); border: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .log-name { font-size: 13px; font-weight: 500; }
+  .log-house { font-size: 11px; color: var(--fg3); }
+  .log-count {
+    font-size: 12px; font-weight: 700; padding: 4px 10px;
+    border-radius: 20px; background: var(--border); color: var(--accent);
+  }
+  .log-count.hot { background: #2a1f1f; color: var(--red); }
+
+  /* ── Learn tab ── */
+  .learn-intro { font-size: 14px; color: var(--fg2); line-height: 1.65; }
+  .learn-section {
+    display: flex; gap: 16px; margin-bottom: 20px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+  }
+  .learn-step-num {
+    font-size: 28px; font-weight: 800; color: var(--accent);
+    opacity: 0.4; line-height: 1; min-width: 36px; padding-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .learn-step-body { flex: 1; min-width: 0; }
+  .learn-step-title { font-size: 16px; font-weight: 700; color: var(--fg); margin-bottom: 10px; }
+  .learn-step-text { font-size: 13px; color: var(--fg2); line-height: 1.65; margin-bottom: 14px; }
+  .learn-step-text:last-child { margin-bottom: 0; }
+  .pulse-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 4px; }
+  .pulse-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .pulse-card.pulse-avoid { border-color: #3d2222; background: #1f1515; }
+  .pulse-icon { font-size: 20px; margin-bottom: 6px; }
+  .pulse-name { font-size: 13px; font-weight: 600; color: var(--fg); margin-bottom: 4px; }
+  .pulse-when { font-size: 11px; color: var(--accent); margin-bottom: 6px; font-weight: 500; }
+  .pulse-avoid .pulse-when { color: var(--red); }
+  .pulse-tip { font-size: 12px; color: var(--fg3); line-height: 1.5; }
+  .spray-guide { margin: 10px 0 14px; display: flex; flex-direction: column; gap: 8px; }
+  .spray-row { display: flex; align-items: center; gap: 12px; }
+  .spray-label { font-size: 12px; color: var(--fg2); min-width: 140px; }
+  .spray-dots { font-size: 14px; color: var(--accent); letter-spacing: 2px; }
+  .spray-count { font-size: 12px; color: var(--fg3); }
+  .learn-tip-box {
+    background: #1a1f1a; border: 1px solid #2d3d2d;
+    border-radius: 8px; padding: 12px 14px;
+    font-size: 13px; color: var(--fg2); line-height: 1.6;
+  }
+  .temp-learn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); gap: 10px; margin-top: 10px; }
+  .temp-learn-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .tlc-band { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 6px; display: inline-block; margin-bottom: 8px; }
+  .tlc-band.hot { background: #3d1f1f; color: #e08060; }
+  .tlc-band.warm { background: #2a2a1a; color: #c8b060; }
+  .tlc-band.cool { background: #1a2a1a; color: #60a870; }
+  .tlc-band.cold { background: #1a1a2a; color: #6080c8; }
+  .tlc-rule { font-size: 12px; color: var(--fg3); line-height: 1.5; }
+  .outfit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 10px; margin-top: 10px; }
+  .outfit-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .outfit-label { font-size: 13px; font-weight: 600; color: var(--fg); margin-bottom: 6px; }
+  .outfit-spots { font-size: 12px; color: var(--green); margin-bottom: 4px; line-height: 1.5; }
+  .outfit-avoid { font-size: 12px; color: var(--fg3); line-height: 1.5; }
+  /* Apply hint on combo cards */
+  .combo-apply { font-size: 12px; color: var(--accent); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); line-height: 1.5; }
+
+  /* ── Occasion filters ── */
+  .occ-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .occ-btn {
+    padding: 7px 14px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--fg3);
+    font-size: 12px; font-weight: 500; cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .occ-btn:hover { border-color: var(--accent2); color: var(--fg2); }
+  .occ-btn.active { background: var(--accent); color: #0f0f13; border-color: var(--accent); font-weight: 600; }
+
+  /* ── Status ── */
+  .status-line {
+    font-size: 12px; color: var(--fg3); margin-top: 8px; min-height: 18px;
+  }
+  .status-line.ok { color: var(--green); }
+  .status-line.err { color: var(--red); }
+
+  /* ── Section header ── */
+  .section-h {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.8px; color: var(--fg3); margin: 20px 0 10px;
+  }
+
+  @media (max-width: 540px) {
+    header { padding: 14px 16px 12px; }
+    main { padding: 16px 0 50px; }
+    .card { padding: 14px; }
+    .temp-display { font-size: 26px; }
+  }
+</style>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <span class="logo-icon">🌡</span>
+      <h1>Scent<span>ly</span></h1>
+    </div>
+    <div class="tagline">Your personal scent consultant</div>
+    <div id="acct"><span id="acctStatus">Guest mode · saved on this device only</span> <button class="btn btn-secondary btn-sm" id="acctBtn" onclick="openAuth()">Sign in to save</button></div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('wardrobe')">My Wardrobe</button>
+      <button class="tab" onclick="switchTab('solo')">Solo Missions</button>
+      <button class="tab" onclick="switchTab('combos')">Layering Combos</button>
+      <button class="tab" onclick="switchTab('buy')">What to Buy Next</button>
+      <button class="tab" onclick="switchTab('learn')">Learn</button>
+      <button class="tab" onclick="switchTab('suggest')">Suggest a Scent</button>
+    </div>
+  </div>
+</header>
+
+
+<div id="authModal" onclick="if(event.target===this)closeAuth()">
+  <div class="box">
+    <h2 id="authTitle">Sign in to Scently</h2>
+    <p class="sub">Save your wardrobe across devices and add your wear reports and votes to the community.</p>
+    <input type="email" id="authEmail" placeholder="Email" autocomplete="email">
+    <input type="password" id="authPass" placeholder="Password (6+ characters)" autocomplete="current-password">
+    <div id="authMsg"></div>
+    <div class="row">
+      <button class="btn btn-primary" id="authSubmit" onclick="submitAuth()">Sign in</button>
+      <button class="btn btn-secondary" onclick="toggleAuthMode()" id="authToggle">Create account</button>
+      <button class="btn btn-secondary" onclick="closeAuth()">Not now</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <!-- ── WARDROBE TAB ── -->
+  <div id="tab-wardrobe" class="tab-panel active">
+    <div class="card">
+      <div class="card-title">Build Your Wardrobe</div>
+      <div class="search-wrap">
+        <input type="text" class="search-input" id="wardrobeSearch"
+          placeholder="Search by fragrance name or house…" autocomplete="off"
+          oninput="onSearch()" onfocus="onSearch()">
+        <div class="dropdown" id="wardrobeDropdown"></div>
+      </div>
+      <div class="wardrobe-chips" id="wardrobeChips">
+        <span class="empty-wardrobe">Your wardrobe is empty — search above to add bottles</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Temperature</div>
+      <div class="weather-bar">
+        <div>
+          <div class="temp-label">Current temp</div>
+          <div class="temp-display" id="tempDisplay">--°F</div>
+          <div class="temp-band" id="tempBand">--</div>
+        </div>
+        <div class="temp-slider-wrap">
+          <div class="temp-slider-label">Adjust manually</div>
+          <input type="range" id="tempSlider" min="20" max="100" value="68"
+            oninput="onSlider(this.value)">
+        </div>
+      </div>
+      <div class="weather-actions">
+        <button class="btn btn-primary" onclick="getWeather()">📍 Use My Location</button>
+        <button class="btn btn-secondary btn-sm" onclick="switchTab('solo')">Solo Missions →</button>
+        <button class="btn btn-secondary btn-sm" onclick="switchTab('combos')" style="margin-left:8px">Layering Combos →</button>
+      </div>
+      <div class="status-line" id="weatherStatus"></div>
+    </div>
+  </div>
+
+  <!-- ── COMBOS TAB ── -->
+  <!-- ── SOLO TAB ── -->
+  <div id="tab-solo" class="tab-panel">
+    <div class="card">
+      <div class="card-title">Solo Missions</div>
+      <div class="weather-bar" style="margin-bottom:16px">
+        <div>
+          <div class="temp-label">Temperature</div>
+          <div class="temp-display" id="soloTempDisplay">--°F</div>
+          <div class="temp-band" id="soloTempBand">--</div>
+        </div>
+        <div class="temp-slider-wrap">
+          <div class="temp-slider-label">Adjust</div>
+          <input type="range" id="soloTempSlider" min="20" max="100" value="68"
+            oninput="onSoloSlider(this.value)">
+        </div>
+      </div>
+      <div class="occ-filters" id="soloGenderFilters" style="margin-bottom:8px">
+        <button class="occ-btn active" onclick="setSoloGender('All',this)">All</button>
+        <button class="occ-btn" onclick="setSoloGender('Masculine',this)">Masculine</button>
+        <button class="occ-btn" onclick="setSoloGender('Feminine',this)">Feminine</button>
+        <button class="occ-btn" onclick="setSoloGender('Unisex',this)">Unisex</button>
+      </div>
+      <div class="occ-filters" id="soloOccFilters">
+        <button class="occ-btn active" onclick="setSoloOcc('All',this)">All</button>
+        <button class="occ-btn" onclick="setSoloOcc('Daily',this)">Daily</button>
+        <button class="occ-btn" onclick="setSoloOcc('Work',this)">Work</button>
+        <button class="occ-btn" onclick="setSoloOcc('Date',this)">Date</button>
+        <button class="occ-btn" onclick="setSoloOcc('Evening',this)">Evening</button>
+        <button class="occ-btn" onclick="setSoloOcc('Formal',this)">Formal</button>
+        <button class="occ-btn" onclick="setSoloOcc('Social',this)">Social</button>
+        <button class="occ-btn" onclick="setSoloOcc('Gym',this)">Gym</button>
+        <button class="occ-btn" onclick="setSoloOcc('Travel',this)">Travel</button>
+        <button class="occ-btn" onclick="setSoloOcc('Outdoors',this)">Outdoors</button>
+      </div>
+      <div id="soloResults" class="combos-grid">
+        <div class="no-results">
+          <strong>No wardrobe yet</strong>
+          Add some bottles in My Wardrobe first, then come back here.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── COMBOS TAB ── -->
+  <div id="tab-combos" class="tab-panel">
+    <div class="card">
+      <div class="card-title">Layering Combos</div>
+      <div class="weather-bar" style="margin-bottom:16px">
+        <div>
+          <div class="temp-label">Temperature</div>
+          <div class="temp-display" id="comboTempDisplay">--°F</div>
+          <div class="temp-band" id="comboTempBand">--</div>
+        </div>
+        <div class="temp-slider-wrap">
+          <div class="temp-slider-label">Adjust</div>
+          <input type="range" id="comboTempSlider" min="20" max="100" value="68"
+            oninput="onComboSlider(this.value)">
+        </div>
+      </div>
+      <div class="occ-filters" id="comboGenderFilters" style="margin-bottom:8px">
+        <button class="occ-btn active" onclick="setGender('All',this)">All</button>
+        <button class="occ-btn" onclick="setGender('Masculine',this)">Masculine</button>
+        <button class="occ-btn" onclick="setGender('Feminine',this)">Feminine</button>
+        <button class="occ-btn" onclick="setGender('Unisex',this)">Unisex</button>
+      </div>
+      <div class="occ-filters" id="comboOccFilters">
+        <button class="occ-btn active" onclick="setOcc('All',this)">All</button>
+        <button class="occ-btn" onclick="setOcc('Daily',this)">Daily</button>
+        <button class="occ-btn" onclick="setOcc('Work',this)">Work</button>
+        <button class="occ-btn" onclick="setOcc('Date',this)">Date</button>
+        <button class="occ-btn" onclick="setOcc('Evening',this)">Evening</button>
+        <button class="occ-btn" onclick="setOcc('Formal',this)">Formal</button>
+        <button class="occ-btn" onclick="setOcc('Social',this)">Social</button>
+        <button class="occ-btn" onclick="setOcc('Gym',this)">Gym</button>
+        <button class="occ-btn" onclick="setOcc('Travel',this)">Travel</button>
+        <button class="occ-btn" onclick="setOcc('Outdoors',this)">Outdoors</button>
+      </div>
+      <div class="community-banner" id="communityBanner">
+        <div class="community-banner-icon">🌐</div>
+        <div>
+          <div class="community-banner-title">Your vote shapes what everyone sees</div>
+          <div class="community-banner-body">Scently gets smarter the more people use it. When you rate a combo you've actually tried, you're helping the next person with the same bottles decide what's worth wearing. As the community grows, the approval bar lowers — so early votes carry the most weight.</div>
+        </div>
+        <button class="community-banner-close" onclick="this.closest('.community-banner').style.display='none'" aria-label="Dismiss">✕</button>
+      </div>
+      <div id="comboResults" class="combos-grid">
+        <div class="no-results">
+          <strong>No wardrobe yet</strong>
+          Add some bottles in My Wardrobe first, then come back here.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── BUY NEXT TAB ── -->
+  <div id="tab-buy" class="tab-panel">
+    <div class="card" style="background:linear-gradient(135deg,#1a1424 0%,#0f1420 100%);border-color:#2a2a4a;margin-bottom:16px">
+      <div style="display:flex;gap:14px;align-items:flex-start">
+        <div style="font-size:28px;flex-shrink:0">💧</div>
+        <div>
+          <div style="font-size:14px;font-weight:600;color:#8b9fe8;margin-bottom:6px">New to a fragrance? Try a decant first.</div>
+          <div style="font-size:13px;color:var(--fg2);line-height:1.7">
+            A <strong style="color:var(--fg)">decant</strong> is a small sample — usually 5 to 10 ml — decanted from a full bottle by a trusted seller. It costs a fraction of the price and gives you days or weeks of real wear before you commit to spending $200+ on a full bottle. Sites like
+            <strong style="color:var(--fg)">DecantX</strong>, <strong style="color:var(--fg)">Scent Split</strong>, and <strong style="color:var(--fg)">The Perfumed Court</strong>
+            carry hundreds of niche and designer fragrances in decant form. If a bottle shows up here and you haven't smelled it yet, start with a decant.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">What to Buy Next</div>
+      <p style="font-size:13px;color:var(--fg3);margin-bottom:12px">
+        Based on what you own, these bottles would expand your layering options most.
+      </p>
+      <div class="occ-filters" id="buyOccFilters">
+        <button class="occ-btn active" onclick="setBuyOcc('All',this)">All</button>
+        <button class="occ-btn" onclick="setBuyOcc('Daily',this)">Daily</button>
+        <button class="occ-btn" onclick="setBuyOcc('Work',this)">Work</button>
+        <button class="occ-btn" onclick="setBuyOcc('Date',this)">Date</button>
+        <button class="occ-btn" onclick="setBuyOcc('Evening',this)">Evening</button>
+        <button class="occ-btn" onclick="setBuyOcc('Formal',this)">Formal</button>
+        <button class="occ-btn" onclick="setBuyOcc('Social',this)">Social</button>
+        <button class="occ-btn" onclick="setBuyOcc('Gym',this)">Gym</button>
+        <button class="occ-btn" onclick="setBuyOcc('Travel',this)">Travel</button>
+      </div>
+      <div id="buyResults">
+        <div class="no-results">
+          <strong>Add fragrances to your wardrobe first</strong>
+          We'll recommend bottles that complement what you already own.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── LEARN TAB ── -->
+  <div id="tab-learn" class="tab-panel">
+
+    <div class="card">
+      <div class="card-title">The Basics of Layering</div>
+      <p class="learn-intro">Fragrance layering is applying two scents in a specific order so they work together instead of fighting each other. Done right, it creates something neither bottle could do alone — more depth, longer wear, and a scent that's distinctly yours.</p>
+    </div>
+
+    <div class="learn-section">
+      <div class="learn-step-num">01</div>
+      <div class="learn-step-body">
+        <div class="learn-step-title">Base First, Accent Second</div>
+        <div class="learn-step-text">
+          A <strong>Base</strong> fragrance goes on first. It's usually heavier — woods, resins, musks, tobacco, vanilla. It sinks into your skin and lasts the longest. Think of it as the foundation everything else sits on top of.<br><br>
+          An <strong>Accent</strong> fragrance goes on second, over the base. It's usually lighter — citrus, fresh notes, light florals. It's what people smell first when they're near you, but it fades faster. The base catches it and holds it longer than it would on its own.<br><br>
+          <em>If a fragrance is marked "Either," it can play both roles — just pick based on what you're pairing it with.</em>
+        </div>
+      </div>
+    </div>
+
+    <div class="learn-section">
+      <div class="learn-step-num">02</div>
+      <div class="learn-step-body">
+        <div class="learn-step-title">Pulse Points — Where to Spray</div>
+        <div class="learn-step-text">
+          Pulse points are spots where blood vessels sit close to the surface. The warmth helps the fragrance bloom and project. Here's where to spray and when:
+        </div>
+        <div class="pulse-grid">
+          <div class="pulse-card">
+            <div class="pulse-icon">🧣</div>
+            <div class="pulse-name">Back of the Neck</div>
+            <div class="pulse-when">① Apply your Base here. Always safe — any outfit.</div>
+            <div class="pulse-tip">The back of the neck is sheltered and warm. Heat rises, carrying the scent upward slowly all day. The front of the neck projects more aggressively — fine for a light accent, but keep it to the back for a base, especially in formal or work settings.</div>
+          </div>
+          <div class="pulse-card">
+            <div class="pulse-icon">💪</div>
+            <div class="pulse-name">Inner Wrist</div>
+            <div class="pulse-when">② Apply your Accent here. Always safe — any outfit.</div>
+            <div class="pulse-tip">The inner wrist — the pulse side, not the back — has blood flow close to the surface that amplifies the scent. One wrist is enough. Don't rub your wrists together — it breaks the top notes before they dry down.</div>
+          </div>
+          <div class="pulse-card">
+            <div class="pulse-icon">👕</div>
+            <div class="pulse-name">Chest / Upper Pec</div>
+            <div class="pulse-when">Only when your collar is open or you're wearing a V-neck.</div>
+            <div class="pulse-tip">Spray near the collarbone, not the sternum. Under a dress shirt or suit jacket it's wasted — the fabric kills the projection before it can reach anyone.</div>
+          </div>
+          <div class="pulse-card">
+            <div class="pulse-icon">🦵</div>
+            <div class="pulse-name">Behind the Knee</div>
+            <div class="pulse-when">Casual outfits, shorts, warmer weather.</div>
+            <div class="pulse-tip">Heat rises. A spray here creates a soft trail that follows you as you walk — works especially well for lighter, fresh fragrances.</div>
+          </div>
+          <div class="pulse-card">
+            <div class="pulse-icon">💇</div>
+            <div class="pulse-name">Hair / Behind the Ear</div>
+            <div class="pulse-when">Date nights, social occasions — pick one or the other.</div>
+            <div class="pulse-tip">Hair holds scent well and releases it naturally as you move — hold the bottle a foot away, never spray directly (alcohol dries hair over time). No hair? Behind the ear is an equally good alternative — warm skin, subtle release, works for anyone.</div>
+          </div>
+          <div class="pulse-card pulse-avoid">
+            <div class="pulse-icon">🚫</div>
+            <div class="pulse-name">Inner Elbow</div>
+            <div class="pulse-when">Avoid in formal or business settings.</div>
+            <div class="pulse-tip">Your inner elbow goes under a sleeve the moment you put on a dress shirt. The fabric traps the scent and it never reaches anyone. Save this spot for casual wear only.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="learn-section">
+      <div class="learn-step-num">03</div>
+      <div class="learn-step-body">
+        <div class="learn-step-title">How Many Sprays</div>
+        <div class="learn-step-text">
+          Less than you think. When layering two fragrances, each one needs fewer sprays than it would alone — they add together.
+        </div>
+        <div class="spray-guide">
+          <div class="spray-row">
+            <div class="spray-label">Light projection</div>
+            <div class="spray-dots">●●○○○</div>
+            <div class="spray-count">2–3 sprays total</div>
+          </div>
+          <div class="spray-row">
+            <div class="spray-label">Moderate projection</div>
+            <div class="spray-dots">●●●○○</div>
+            <div class="spray-count">2 sprays total</div>
+          </div>
+          <div class="spray-row">
+            <div class="spray-label">Strong projection</div>
+            <div class="spray-dots">●●●●○</div>
+            <div class="spray-count">1–2 sprays total</div>
+          </div>
+          <div class="spray-row">
+            <div class="spray-label">Very strong projection</div>
+            <div class="spray-dots">●●●●●</div>
+            <div class="spray-count">1 spray — be careful</div>
+          </div>
+        </div>
+        <div class="learn-tip-box">
+          💡 <strong>The 30-second rule:</strong> Let the base dry for 20–30 seconds before you apply the accent on top. That brief wait lets the base settle into your skin so the two scents blend on you, not in the air.
+        </div>
+      </div>
+    </div>
+
+    <div class="learn-section">
+      <div class="learn-step-num">04</div>
+      <div class="learn-step-body">
+        <div class="learn-step-title">Temperature Changes Everything</div>
+        <div class="learn-step-text">
+          Heat amplifies fragrance. Cold slows it down. This is why the same bottle smells different in July versus January — and why the right fragrance for the temperature isn't just about comfort, it's about how it actually performs.
+        </div>
+        <div class="temp-learn-grid">
+          <div class="temp-learn-card">
+            <div class="tlc-band hot">80°F+</div>
+            <div class="tlc-rule">Go light. Heavy fragrances turn overwhelming in heat. Max 2 sprays of anything strong.</div>
+          </div>
+          <div class="temp-learn-card">
+            <div class="tlc-band warm">60–79°F</div>
+            <div class="tlc-rule">The sweet spot. Most fragrances perform well. Layering shines here.</div>
+          </div>
+          <div class="temp-learn-card">
+            <div class="tlc-band cool">40–59°F</div>
+            <div class="tlc-rule">Time for weight. Richer bases last longer and project better in the cold.</div>
+          </div>
+          <div class="temp-learn-card">
+            <div class="tlc-band cold">Below 40°F</div>
+            <div class="tlc-rule">Go heavy. Fragrances diffuse slowly in the cold — you need density to project.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="learn-section">
+      <div class="learn-step-num">05</div>
+      <div class="learn-step-body">
+        <div class="learn-step-title">Outfit Matters</div>
+        <div class="learn-step-text">
+          What you're wearing determines which spray points are actually available to you. A well-chosen fragrance applied to the wrong spot is wasted.
+        </div>
+        <div class="outfit-grid">
+          <div class="outfit-card">
+            <div class="outfit-label">Suit &amp; Tie / Formal</div>
+            <div class="outfit-spots">✓ Back of neck &nbsp;·&nbsp; ✓ Inner wrist</div>
+            <div class="outfit-avoid">✗ Chest (covered) &nbsp;·&nbsp; ✗ Inner elbow (under sleeve)</div>
+          </div>
+          <div class="outfit-card">
+            <div class="outfit-label">Open Collar / Casual Button-Down</div>
+            <div class="outfit-spots">✓ Back of neck &nbsp;·&nbsp; ✓ Inner wrist &nbsp;·&nbsp; ✓ Chest near collarbone</div>
+            <div class="outfit-avoid">✗ Inner elbow (still under sleeve)</div>
+          </div>
+          <div class="outfit-card">
+            <div class="outfit-label">T-Shirt / V-Neck / Casual</div>
+            <div class="outfit-spots">✓ All pulse points available &nbsp;·&nbsp; ✓ Behind the knee</div>
+            <div class="outfit-avoid">Most spots are open — keep it light in warm weather</div>
+          </div>
+          <div class="outfit-card">
+            <div class="outfit-label">Sweater / Layered</div>
+            <div class="outfit-spots">✓ Back of neck &nbsp;·&nbsp; ✓ Inner wrist cuff</div>
+            <div class="outfit-avoid">Spray the inner sleeve cuff lightly — fabric holds scent and it diffuses as your arm moves</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── SUGGEST TAB ── -->
+  <div id="tab-suggest" class="tab-panel">
+    <div class="card">
+      <div class="card-title">Suggest a Fragrance</div>
+      <p style="font-size:13px;color:var(--fg2);line-height:1.7;margin-bottom:16px">
+        Scently is built by its community. Don't see your bottle? Suggest it —
+        when a fragrance hits <strong style="color:var(--accent)">20 requests</strong>,
+        it gets added. And when you rate combos you've actually tried, you help the
+        next person with the same bottles decide what's worth wearing.
+        <strong style="color:var(--fg)">The earlier you participate, the more your input shapes the app.</strong>
+      </p>
+      <div class="suggest-form">
+        <div class="form-row">
+          <div class="form-field">
+            <label>Fragrance Name *</label>
+            <input type="text" id="suggestName" placeholder="e.g. Interlude Black Iris">
+          </div>
+          <div class="form-field">
+            <label>House / Brand *</label>
+            <input type="text" id="suggestHouse" placeholder="e.g. Amouage">
+          </div>
+        </div>
+        <div class="form-field">
+          <label>Why should it be in the catalog?</label>
+          <textarea id="suggestReason" placeholder="What's special about it? How would you layer it?"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="submitSuggestion()">Submit Suggestion</button>
+        <div class="status-line" id="suggestStatus"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Suggestion Tracker</div>
+      <div id="suggestLog">
+        <div style="font-size:13px;color:var(--fg3);font-style:italic">No suggestions yet.</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const CATALOG = [{"id":"dior-sauvage-edt","gender":"Masculine","house":"Dior","name":"Sauvage EDT","desc":"Sharp and electric \u2014 cold air after rain with a streak of pepper","family":"Fresh / Spicy","notes":["Bergamot","Pepper","Ambroxan","Vetiver"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":50,"tempMax":85,"occasions":["Daily","Work","Outdoors"],"tier":"Designer","bestFor":"Best for the office and outdoors in warm to hot weather; wear it with intention \u2014 projects well."},{"id":"dior-sauvage-edp","gender":"Masculine","house":"Dior","name":"Sauvage EDP","desc":"Richer and moodier \u2014 lavender softens the pepper","family":"Spicy / Woody","notes":["Lavender","Bergamot","Ambroxan","Patchouli"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":45,"tempMax":72,"occasions":["Evening","Social","Date"],"tier":"Designer","bestFor":"Best for date nights and evenings out in cool through warm weather; wear it with intention \u2014 projects well."},{"id":"dior-sauvage-elixir","gender":"Masculine","house":"Dior","name":"Sauvage Elixir","desc":"Dense and powerful \u2014 spice and wood, best in the cold","family":"Spicy / Woody","notes":["Cardamom","Sandalwood","Licorice","Nutmeg"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":25,"tempMax":60,"occasions":["Evening","Fall/Winter"],"tier":"Designer","bestFor":"Best for evenings out in cold to extreme cold weather; one or two sprays \u2014 it carries."},{"id":"dior-bleu-edt","gender":"Masculine","house":"Dior","name":"Bleu de Dior EDT","desc":"Clean and polished \u2014 fresh citrus that dries woody","family":"Fresh / Woody","notes":["Grapefruit","Cedar","Sandalwood","Incense"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":55,"tempMax":88,"occasions":["Work","Daily","Smart Casual"],"tier":"Designer","bestFor":"Best for the office and everyday wear in warm to hot weather; refreshing and crowd-safe."},{"id":"dior-homme-intense","gender":"Masculine","house":"Dior","name":"Homme Intense","desc":"Velvety iris and lavender \u2014 quiet, intimate, and refined","family":"Floral / Woody","notes":["Iris","Lavender","Vetiver","Cedar"],"weight":"Medium","projection":"Soft","role":"Accent","tempMin":50,"tempMax":72,"occasions":["Date","Evening","Intimate"],"tier":"Designer","bestFor":"Best for date nights and evenings out in mild weather; approachable for most settings."},{"id":"chanel-bleu-edt","gender":"Masculine","house":"Chanel","name":"Bleu de Chanel EDT","desc":"Crisp and clean citrus-wood \u2014 the safe choice that's also excellent","family":"Fresh / Woody","notes":["Citrus","Incense","Ginger","White Musk"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":55,"tempMax":88,"occasions":["Work","Daily","Versatile"],"tier":"Designer","bestFor":"Best for the office and everyday wear in warm to hot weather; refreshing and crowd-safe."},{"id":"chanel-bleu-edp","gender":"Masculine","house":"Chanel","name":"Bleu de Chanel EDP","desc":"Richer than the EDT \u2014 more sandalwood and drydown depth","family":"Woody / Aromatic","notes":["Sandalwood","Ginger","Cedar","Nutmeg"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":75,"occasions":["Work","Social","Smart Casual"],"tier":"Designer","bestFor":"Best for the office and social settings in cool through warm weather; approachable for most settings."},{"id":"chanel-allure-sport","gender":"Masculine","house":"Chanel","name":"Allure Homme Sport","desc":"Fresh and sporty \u2014 citrus and sea salt, easy and clean","family":"Fresh / Aquatic","notes":["Citrus","Sea Notes","Aldehydes","White Musk"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":60,"tempMax":85,"occasions":["Gym","Daily","Warm Weather"],"tier":"Designer","bestFor":"Best for active wear and everyday wear in warm to hot weather; refreshing and crowd-safe."},{"id":"chanel-allure-homme","gender":"Masculine","house":"Chanel","name":"Allure Homme","desc":"Warm and aromatic \u2014 vanilla and spice, polished everyday wear","family":"Spicy / Woody","notes":["Vanilla","Cardamom","Sandalwood","Vetiver"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":72,"occasions":["Work","Social","Daily"],"tier":"Designer","bestFor":"Best for the office and social settings in cool through warm weather; approachable for most settings."},{"id":"armani-adg-edt","gender":"Masculine","house":"Armani","name":"Acqua di Gi\u00f2 EDT","desc":"The aquatic classic \u2014 fresh ocean air and citrus","family":"Aquatic / Fresh","notes":["Bergamot","Marine Notes","Rosemary","Cedar"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":55,"tempMax":88,"occasions":["Daily","Summer","Warm Weather"],"tier":"Designer","bestFor":"Best for everyday wear in warm to hot weather; refreshing and crowd-safe."},{"id":"armani-adg-profumo","gender":"Masculine","house":"Armani","name":"Acqua di Gi\u00f2 Profumo","desc":"The serious one \u2014 incense and patchouli with a water accord","family":"Aquatic / Oriental","notes":["Marine Notes","Incense","Patchouli","Musk"],"weight":"Medium","projection":"Strong","role":"Base","tempMin":38,"tempMax":72,"occasions":["Evening","Social","Date"],"tier":"Designer","bestFor":"Best for date nights and evenings out in warm to hot weather; wear it with intention \u2014 projects well."},{"id":"armani-code-edt","gender":"Masculine","house":"Armani","name":"Armani Code EDT","desc":"Smooth and seductive \u2014 orange blossom and tonka","family":"Oriental / Woody","notes":["Orange Blossom","Guaiac Wood","Tonka Bean","Leather"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":38,"tempMax":70,"occasions":["Evening","Date","Social"],"tier":"Designer","bestFor":"Best for date nights and evenings out in mild weather; approachable for most settings."},{"id":"armani-stronger","gender":"Masculine","house":"Armani","name":"Stronger With You","desc":"Sweet and spicy \u2014 cardamom and chestnut, intimate and warm","family":"Oriental / Spicy","notes":["Cardamom","Chestnut","Vanilla","Sage"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":38,"tempMax":68,"occasions":["Evening","Date","Fall"],"tier":"Designer","bestFor":"Best for date nights and evenings out in cool to cold weather; approachable for most settings."},{"id":"ysl-y-edt","gender":"Masculine","house":"YSL","name":"Y EDT","desc":"Fresh and sharp \u2014 ginger and apple with a clean base","family":"Fresh / Woody","notes":["Ginger","Apple","Sage","Fir Balsam"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":55,"tempMax":85,"occasions":["Daily","Work","Active"],"tier":"Designer","bestFor":"Best for the office and active wear in warm to hot weather; refreshing and crowd-safe."},{"id":"ysl-lanuit","gender":"Masculine","house":"YSL","name":"La Nuit de L'Homme","desc":"Smooth cardamom and cedar \u2014 refined and seductive","family":"Spicy / Woody","notes":["Cardamom","Cedar","Lavender","Coumarin"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":45,"tempMax":82,"occasions":["Evening","Date","Social"],"tier":"Designer","bestFor":"Best for date nights and evenings out in mild weather; approachable for most settings."},{"id":"ysl-myslf","gender":"Masculine","house":"YSL","name":"MYSLF","desc":"Fresh and floral \u2014 bergamot and orange blossom, clean and modern","family":"Fresh / Floral","notes":["Bergamot","Orange Blossom","Cashmeran"],"weight":"Medium","projection":"Moderate","role":"Accent","tempMin":55,"tempMax":85,"occasions":["Daily","Work","Social"],"tier":"Designer","bestFor":"Best for the office and social settings in warm to hot weather; refreshing and crowd-safe."},{"id":"ysl-black-opium","gender":"Feminine","house":"YSL","name":"Black Opium","desc":"Sweet coffee and vanilla \u2014 dark and addictive","family":"Oriental / Gourmand","notes":["Coffee","Vanilla","White Florals","Patchouli"],"weight":"Medium","projection":"Strong","role":"Base","tempMin":38,"tempMax":65,"occasions":["Evening","Date","Fall/Winter"],"tier":"Designer","bestFor":"Best for date nights and evenings out in cool to cold weather; wear it with intention \u2014 projects well."},{"id":"versace-eros-edt","gender":"Masculine","house":"Versace","name":"Eros EDT","desc":"Bold mint and vanilla \u2014 loud, fresh, and unmistakable","family":"Fresh / Oriental","notes":["Mint","Apple","Lemon","Tonka Bean"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":50,"tempMax":85,"occasions":["Social","Gym","Warm Weather"],"tier":"Designer","bestFor":"Best for active wear and social settings in warm to hot weather; wear it with intention \u2014 projects well."},{"id":"versace-dylan-blue","gender":"Masculine","house":"Versace","name":"Dylan Blue","desc":"Fresh and aquatic with a spicy heart \u2014 versatile all-rounder","family":"Aquatic / Spicy","notes":["Grapefruit","Papyrus","Patchouli","Musk"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":52,"tempMax":88,"occasions":["Daily","Work","Social"],"tier":"Designer","bestFor":"Best for the office and social settings in warm to hot weather; refreshing and crowd-safe."},{"id":"versace-pour-homme","gender":"Masculine","house":"Versace","name":"Pour Homme","desc":"Classic Italian freshness \u2014 citrus and neroli, timeless","family":"Fresh / Woody","notes":["Neroli","Bergamot","Cedar","Musk"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":58,"tempMax":85,"occasions":["Daily","Work","Warm Weather"],"tier":"Designer","bestFor":"Best for the office and everyday wear in warm to hot weather; refreshing and crowd-safe."},{"id":"tf-black-orchid","gender":"Unisex","house":"Tom Ford","name":"Black Orchid","desc":"Dark, rich, and complex \u2014 truffle and black orchid over patchouli","family":"Oriental / Floral","notes":["Black Orchid","Truffle","Patchouli","Dark Chocolate"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":28,"tempMax":62,"occasions":["Evening","Fall/Winter","Bold"],"tier":"Designer","bestFor":"Best for evenings out in cold to extreme cold weather; one or two sprays \u2014 it carries."},{"id":"tf-oud-wood","gender":"Unisex","house":"Tom Ford","name":"Oud Wood","desc":"Smoky rose and spiced oud \u2014 restrained and refined","family":"Woody / Oriental","notes":["Oud","Rosewood","Cardamom","Sandalwood"],"weight":"Medium","projection":"Strong","role":"Base","tempMin":38,"tempMax":68,"occasions":["Evening","Social","Fall/Winter"],"tier":"Designer","bestFor":"Best for evenings out and social settings in cool to cold weather; wear it with intention \u2014 projects well."},{"id":"tf-grey-vetiver","gender":"Masculine","house":"Tom Ford","name":"Grey Vetiver","desc":"Dry and sophisticated vetiver \u2014 earthy and clean","family":"Woody / Earthy","notes":["Vetiver","Orris","Sage","Grapefruit"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":82,"occasions":["Work","Smart Casual","Formal"],"tier":"Designer","bestFor":"Best for formal occasions and the office in cool through warm weather; approachable for most settings."},{"id":"tf-neroli-portofino","gender":"Unisex","house":"Tom Ford","name":"Neroli Portofino","desc":"Bright Italian citrus and neroli \u2014 sun-soaked freshness","family":"Fresh / Floral","notes":["Neroli","Bergamot","Mandarin","Musk"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":62,"tempMax":90,"occasions":["Summer","Travel","Warm Weather"],"tier":"Designer","bestFor":"Best for travel in warm to hot weather; refreshing and crowd-safe."},{"id":"tf-lost-cherry","gender":"Unisex","house":"Tom Ford","name":"Lost Cherry","desc":"Cherry and almond over warm tonka \u2014 sweet but not childish","family":"Oriental / Gourmand","notes":["Cherry","Almond","Tonka Bean","Sandalwood"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":38,"tempMax":65,"occasions":["Evening","Date","Fall"],"tier":"Designer","bestFor":"Best for date nights and evenings out in cool to cold weather; wear it with intention \u2014 projects well."},{"id":"tf-tobacco-vanille","gender":"Unisex","house":"Tom Ford","name":"Tobacco Vanille","desc":"Sweet tobacco and vanilla \u2014 warm, comforting, and luxurious","family":"Oriental / Gourmand","notes":["Tobacco Leaf","Vanilla","Cacao","Dried Fruit"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":25,"tempMax":58,"occasions":["Fall/Winter","Evening","Intimate"],"tier":"Designer","bestFor":"Best for date nights and evenings out in cold to extreme cold weather; one or two sprays \u2014 it carries."},{"id":"prada-luna-rossa","gender":"Masculine","house":"Prada","name":"Luna Rossa Carbon","desc":"Metallic lavender and amber \u2014 cool and modern","family":"Fresh / Woody","notes":["Lavender","Amber","Cardamom","Iris"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":85,"occasions":["Social","Daily","Work"],"tier":"Designer","bestFor":"Best for the office and social settings in warm to hot weather; refreshing and crowd-safe."},{"id":"prada-lhomme","gender":"Masculine","house":"Prada","name":"L'Homme","desc":"Clean and powdery iris \u2014 subtle and refined","family":"Floral / Woody","notes":["Iris","Amber","Vetiver","Sandalwood"],"weight":"Medium","projection":"Soft","role":"Accent","tempMin":52,"tempMax":82,"occasions":["Work","Smart Casual","Daily"],"tier":"Designer","bestFor":"Best for the office and everyday wear in cool through warm weather; approachable for most settings."},{"id":"valentino-born-roma","gender":"Masculine","house":"Valentino","name":"Born in Roma for Him","desc":"Vanilla and vetiver \u2014 edgy and romantic","family":"Oriental / Woody","notes":["Vanilla","Vetiver","Lavender","Rockrose"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":38,"tempMax":82,"occasions":["Date","Social","Evening"],"tier":"Designer","bestFor":"Best for date nights and evenings out in mild weather; approachable for most settings."},{"id":"valentino-uomo","gender":"Masculine","house":"Valentino","name":"Uomo","desc":"Lavender, leather, and iris \u2014 masculine and elegant","family":"Floral / Leather","notes":["Lavender","Iris","Leather","Musk"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":75,"occasions":["Work","Smart Casual","Date"],"tier":"Designer","bestFor":"Best for date nights and the office in cool through warm weather; approachable for most settings."},{"id":"givenchy-gentleman-edp","gender":"Masculine","house":"Givenchy","name":"Gentleman EDP","desc":"Iris and leather \u2014 refined and softly masculine","family":"Floral / Woody","notes":["Iris","Patchouli","Leather","Vanilla"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":48,"tempMax":82,"occasions":["Work","Smart Casual","Date"],"tier":"Designer","bestFor":"Best for date nights and the office in mild weather; approachable for most settings."},{"id":"dg-the-one-edp","gender":"Masculine","house":"Dolce & Gabbana","name":"The One EDP","desc":"Warm tobacco and vanilla \u2014 smooth and seductive masculine","family":"Oriental / Spicy","notes":["Tobacco","Cardamom","Ginger","Amber"],"weight":"Medium","projection":"Strong","role":"Base","tempMin":38,"tempMax":65,"occasions":["Evening","Date","Fall/Winter"],"tier":"Designer","bestFor":"Best for date nights and evenings out in cool to cold weather; wear it with intention \u2014 projects well."},{"id":"dg-light-blue","gender":"Unisex","house":"Dolce & Gabbana","name":"Light Blue","desc":"Fresh citrus and apple \u2014 the summer classic","family":"Aquatic / Fresh","notes":["Sicilian Lemon","Apple","Cedar","Bluebell"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":55,"tempMax":88,"occasions":["Summer","Daily","Beach"],"tier":"Designer","bestFor":"Best for travel and everyday wear in warm to hot weather; refreshing and crowd-safe."},{"id":"dg-k","gender":"Masculine","house":"Dolce & Gabbana","name":"K by D&G","desc":"Fresh and aromatic \u2014 vetiver and grapefruit, modern and confident","family":"Fresh / Woody","notes":["Grapefruit","Vetiver","Sage","Cardamom"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":52,"tempMax":85,"occasions":["Work","Daily","Social"],"tier":"Designer","bestFor":"Best for the office and social settings in warm to hot weather; refreshing and crowd-safe."},{"id":"burberry-hero-edt","gender":"Masculine","house":"Burberry","name":"Hero EDT","desc":"Fresh woods and black pepper \u2014 bold and clean","family":"Woody / Fresh","notes":["Black Pepper","Cedarwood","Juniper","Musk"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":50,"tempMax":85,"occasions":["Daily","Work","Social"],"tier":"Designer","bestFor":"Best for the office and social settings in warm to hot weather; wear it with intention \u2014 projects well."},{"id":"burberry-hero-edp","gender":"Masculine","house":"Burberry","name":"Hero EDP","desc":"Richer Hero \u2014 vetiver and tonka deepen the cedar","family":"Woody / Earthy","notes":["Vetiver","Tonka Bean","Cedar","Black Pepper"],"weight":"Medium","projection":"Strong","role":"Base","tempMin":45,"tempMax":68,"occasions":["Evening","Fall","Social"],"tier":"Designer","bestFor":"Best for evenings out and social settings in cool to cold weather; wear it with intention \u2014 projects well."},{"id":"burberry-mr","gender":"Masculine","house":"Burberry","name":"Mr. Burberry EDP","desc":"Richer Mr. Burberry \u2014 amber and honey add warmth","family":"Oriental / Woody","notes":["Amber","Honey","Oakwood","Vetiver"],"weight":"Medium","projection":"Moderate","role":"Base","tempMin":38,"tempMax":68,"occasions":["Evening","Date","Fall"],"tier":"Designer","bestFor":"Best for date nights and evenings out in cool to cold weather; approachable for most settings."},{"id":"boss-bottled","gender":"Masculine","house":"Hugo Boss","name":"Boss Bottled","desc":"Apple and sandalwood \u2014 the dependable, well-dressed choice","family":"Woody / Spicy","notes":["Apple","Cinnamon","Sandalwood","Vetiver"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":82,"occasions":["Work","Daily","Smart Casual"],"tier":"Designer","bestFor":"Best for the office and everyday wear in cool through warm weather; approachable for most settings."},{"id":"boss-the-scent","gender":"Masculine","house":"Hugo Boss","name":"Boss The Scent","desc":"Gingerbread and leather \u2014 smooth and intimate","family":"Oriental / Woody","notes":["Ginger","Maninka Fruit","Leather","Vetiver"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":38,"tempMax":70,"occasions":["Date","Evening","Social"],"tier":"Designer","bestFor":"Best for date nights and evenings out in mild weather; approachable for most settings."},{"id":"mb-explorer","gender":"Masculine","house":"Montblanc","name":"Explorer EDP","desc":"Bergamot and vetiver over patchouli \u2014 adventurous and clean","family":"Woody / Aromatic","notes":["Bergamot","Vetiver","Patchouli","Musk"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":85,"occasions":["Daily","Travel","Outdoors"],"tier":"Designer","bestFor":"Best for travel and outdoors in cool through warm weather; approachable for most settings."},{"id":"mb-legend-edp","gender":"Masculine","house":"Montblanc","name":"Legend EDP","desc":"Warmer Legend \u2014 amber and tonka add richness","family":"Woody / Oriental","notes":["Tonka Bean","Amber","Lavender","Sandalwood"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":38,"tempMax":72,"occasions":["Social","Date","Evening"],"tier":"Designer","bestFor":"Best for date nights and evenings out in mild weather; approachable for most settings."},{"id":"hermes-terre-edt","gender":"Masculine","house":"Herm\u00e8s","name":"Terre d'Herm\u00e8s EDT","desc":"Flint, citrus, and vetiver \u2014 the smell of earth after rain","family":"Woody / Earthy","notes":["Flint","Grapefruit","Orange","Vetiver"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":82,"occasions":["Work","Outdoors","Smart Casual"],"tier":"Designer","bestFor":"Best for the office and outdoors in cool through warm weather; approachable for most settings."},{"id":"hermes-voyage","gender":"Masculine","house":"Herm\u00e8s","name":"Voyage d'Herm\u00e8s","desc":"Fresh, transparent, and mineral \u2014 effortless and refined","family":"Fresh / Woody","notes":["Citrus","White Pepper","Vetiver","Cedar"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":55,"tempMax":85,"occasions":["Travel","Work","Summer"],"tier":"Designer","bestFor":"Best for the office and travel in mild to warm weather; refreshing and crowd-safe."},{"id":"creed-aventus","gender":"Masculine","house":"Creed","name":"Aventus","desc":"Pineapple and smoke \u2014 the king of compliment-getters","family":"Fresh / Chypre","notes":["Pineapple","Birch","Oakmoss","Musk"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":55,"tempMax":85,"occasions":["Social","Daily","Warm Weather"],"tier":"Niche Gateway","bestFor":"Best for social settings and everyday wear in warm to hot weather; wear it with intention \u2014 projects well."},{"id":"creed-git","gender":"Masculine","house":"Creed","name":"Green Irish Tweed","desc":"Crisp violet and sandalwood \u2014 the original fresh foug\u00e8re","family":"Fresh / Woody","notes":["Violet Leaf","Sandalwood","Lemon Verbena","Iris"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":55,"tempMax":88,"occasions":["Daily","Outdoors","Work"],"tier":"Niche Gateway","bestFor":"Best for the office and outdoors in warm to hot weather; refreshing and crowd-safe."},{"id":"creed-smw","gender":"Unisex","house":"Creed","name":"Silver Mountain Water","desc":"Bergamot and green tea \u2014 crisp alpine air","family":"Fresh / Aquatic","notes":["Bergamot","Green Tea","Musk","Sandalwood"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":58,"tempMax":85,"occasions":["Summer","Active","Travel"],"tier":"Niche Gateway","bestFor":"Best for active wear and travel in warm to hot weather; refreshing and crowd-safe."},{"id":"creed-viking","gender":"Masculine","house":"Creed","name":"Viking","desc":"Sharp citrus and spice over cedar \u2014 bold and rugged","family":"Fresh / Woody","notes":["Bergamot","Black Pepper","Cedar","Sandalwood"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":48,"tempMax":85,"occasions":["Social","Evening","Date"],"tier":"Niche Gateway","bestFor":"Best for date nights and evenings out in cool through warm weather; wear it with intention \u2014 projects well."},{"id":"creed-royal-oud","gender":"Unisex","house":"Creed","name":"Royal Oud","desc":"Oud and grapefruit \u2014 refined, airy take on oud","family":"Woody / Citrus","notes":["Oud","Grapefruit","Cedar","Musk"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":85,"occasions":["Social","Date","Evening"],"tier":"Niche Gateway","bestFor":"Best for date nights and evenings out in cool through warm weather; approachable for most settings."},{"id":"pdm-layton","gender":"Masculine","house":"Parfums de Marly","name":"Layton","desc":"Apple, violet, and vanilla \u2014 smooth, crowd-pleasing, versatile","family":"Floral / Woody","notes":["Apple","Violet","Cardamom","Vanilla"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":55,"tempMax":82,"occasions":["Social","Date","Evening"],"tier":"Niche Gateway","bestFor":"Best for date nights and evenings out in mild weather; wear it with intention \u2014 projects well."},{"id":"pdm-herod","gender":"Masculine","house":"Parfums de Marly","name":"Herod","desc":"Tobacco, patchouli, and vanilla \u2014 rich, smooth, and distinctive","family":"Oriental / Woody","notes":["Tobacco","Patchouli","Pepper","Vanilla"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":28,"tempMax":60,"occasions":["Evening","Fall/Winter","Formal"],"tier":"Niche Gateway","bestFor":"Best for evenings out and formal occasions in cold to extreme cold weather; one or two sprays \u2014 it carries."},{"id":"pdm-althair","gender":"Masculine","house":"Parfums de Marly","name":"Altha\u00efr","desc":"Clean ambroxan musk \u2014 projects and amplifies everything near it. Gets too loud above 68\u00b0F; best in cool to mild conditions.","family":"Gourmand / Musky","notes":["Ambroxan","Sandalwood","Patchouli","Musk"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":28,"tempMax":68,"occasions":["Layering Tool","Social","Daily"],"tier":"Niche Gateway","bestFor":"Best for social settings and everyday wear in cool through warm weather; wear it with intention \u2014 projects well."},{"id":"pdm-sedley","gender":"Masculine","house":"Parfums de Marly","name":"Sedley","desc":"Vetiver and water \u2014 earthy, grounded, and refined. Light enough for warm weather; the vetiver stays clean rather than heavy. Best above 70\u00b0F \u2014 the spearmint note can go sharp in cooler air.","family":"Woody / Earthy","notes":["Vetiver","Water Notes","Cedar","Musk"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":70,"tempMax":88,"occasions":["Work","Social","Travel","Outdoors"],"tier":"Niche Gateway","bestFor":"Best for the office and travel in warm to hot weather; wear it with intention \u2014 projects well."},{"id":"pdm-pegasus","gender":"Masculine","house":"Parfums de Marly","name":"Pegasus","desc":"Lavender and almond \u2014 smooth and approachable","family":"Floral / Gourmand","notes":["Lavender","Heliotrope","Vanilla","Sandalwood"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":48,"tempMax":75,"occasions":["Daily","Social","Date"],"tier":"Niche Gateway","bestFor":"Best for date nights and social settings in cool through warm weather; approachable for most settings."},{"id":"pdm-percival","gender":"Masculine","house":"Parfums de Marly","name":"Percival","desc":"Fresh apple and musk \u2014 lighter and more casual than Layton","family":"Fresh / Floral","notes":["Apple","Musk","Rose","Cedar"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":55,"tempMax":85,"occasions":["Daily","Casual","Warm Weather"],"tier":"Niche Gateway","bestFor":"Best for social settings and everyday wear in warm to hot weather; refreshing and crowd-safe."},{"id":"pdm-haltane","gender":"Masculine","house":"Parfums de Marly","name":"Haltane","desc":"Tobacco and cedar \u2014 dry, slightly smoky, and refined","family":"Woody / Oriental","notes":["Tobacco","Cedar","Patchouli","Amber"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":28,"tempMax":60,"occasions":["Evening","Fall/Winter","Formal"],"tier":"Niche Gateway","bestFor":"Best for evenings out and formal occasions in cold to extreme cold weather; one or two sprays \u2014 it carries."},{"id":"tfpb-tobacco-vanille","gender":"Unisex","house":"Tom Ford Private Blend","name":"Tobacco Vanille","desc":"Sweet tobacco and vanilla \u2014 warm, comforting, and luxurious","family":"Oriental / Gourmand","notes":["Tobacco Leaf","Vanilla","Cacao","Dried Fruit"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":25,"tempMax":58,"occasions":["Fall/Winter","Evening","Intimate"],"tier":"Niche Gateway","bestFor":"Best for date nights and evenings out in cold to extreme cold weather; one or two sprays \u2014 it carries."},{"id":"tfpb-oud-wood","gender":"Unisex","house":"Tom Ford Private Blend","name":"Oud Wood","desc":"Smoky rose and spiced oud \u2014 restrained and refined","family":"Woody / Oriental","notes":["Oud","Rosewood","Cardamom","Sandalwood"],"weight":"Medium","projection":"Strong","role":"Base","tempMin":38,"tempMax":68,"occasions":["Evening","Social","Fall/Winter"],"tier":"Niche Gateway","bestFor":"Best for evenings out and social settings in cool to cold weather; wear it with intention \u2014 projects well."},{"id":"tfpb-lost-cherry","gender":"Unisex","house":"Tom Ford Private Blend","name":"Lost Cherry","desc":"Cherry and almond over warm tonka \u2014 sweet but not childish","family":"Oriental / Gourmand","notes":["Cherry","Almond","Tonka Bean","Sandalwood"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":38,"tempMax":65,"occasions":["Evening","Date","Fall"],"tier":"Niche Gateway","bestFor":"Best for date nights and evenings out in cool to cold weather; wear it with intention \u2014 projects well."},{"id":"bk-angels-share","gender":"Unisex","house":"By Kilian","name":"Angels Share","desc":"Cognac, oak, and vanilla \u2014 warm, boozy, and luxurious","family":"Oriental / Gourmand","notes":["Cognac","Oak","Vanilla","Cinnamon"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":28,"tempMax":60,"occasions":["Evening","Fall/Winter","Date"],"tier":"Niche Gateway","bestFor":"Best for date nights and evenings out in cold to extreme cold weather; one or two sprays \u2014 it carries."},{"id":"bk-apple-brandy","gender":"Unisex","house":"By Kilian","name":"Apple Brandy","desc":"Boozy apple and sandalwood \u2014 intimate and approachable","family":"Gourmand / Woody","notes":["Apple","Calvados","Sandalwood","Vanilla"],"weight":"Medium","projection":"Soft","role":"Accent","tempMin":45,"tempMax":68,"occasions":["Evening","Casual","Date"],"tier":"Niche Gateway","bestFor":"Best for date nights and evenings out in cool to cold weather; approachable for most settings."},{"id":"bk-black-phantom","gender":"Unisex","house":"By Kilian","name":"Black Phantom","desc":"Dark rum and coffee \u2014 rich and theatrical","family":"Oriental / Gourmand","notes":["Rum","Coffee","Vanilla","Musk"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":28,"tempMax":62,"occasions":["Evening","Fall/Winter","Bold"],"tier":"Niche Gateway","bestFor":"Best for evenings out in cold to extreme cold weather; one or two sprays \u2014 it carries."},{"id":"mfk-br540","gender":"Unisex","house":"Maison Francis Kurkdjian","name":"Baccarat Rouge 540","desc":"Saffron and jasmine over amber wood \u2014 the most discussed fragrance of the decade","family":"Floral / Oriental","notes":["Saffron","Jasmine","Amberwood","Fir Resin"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":38,"tempMax":75,"occasions":["Social","Date","Evening"],"tier":"Niche Gateway","bestFor":"Best for date nights and evenings out in cool through warm weather; wear it with intention \u2014 projects well."},{"id":"mfk-grand-soir","gender":"Unisex","house":"Maison Francis Kurkdjian","name":"Grand Soir","desc":"Warm amber and benzoin \u2014 luminous, intimate, and refined","family":"Oriental / Floral","notes":["Amber","Benzoin","Tonka Bean","Labdanum"],"weight":"Medium","projection":"Soft","role":"Either","tempMin":38,"tempMax":65,"occasions":["Evening","Date","Fall"],"tier":"Niche Gateway","bestFor":"Best for date nights and evenings out in cool to cold weather; approachable for most settings."},{"id":"mfk-aqua-universalis","gender":"Unisex","house":"Maison Francis Kurkdjian","name":"Aqua Universalis","desc":"Clean soap and musk \u2014 universally fresh and inoffensive","family":"Fresh / Musky","notes":["Bergamot","Musk","Rose","White Cedar"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":55,"tempMax":85,"occasions":["Daily","Work","Travel"],"tier":"Niche Gateway","bestFor":"Best for the office and travel in warm to hot weather; refreshing and crowd-safe."},{"id":"mfk-oud-satin","gender":"Unisex","house":"Maison Francis Kurkdjian","name":"Oud Satin Mood","desc":"Oud and vanilla \u2014 rich, enveloping, and smooth","family":"Oriental / Woody","notes":["Oud","Vanilla","Rose","Musk"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":28,"tempMax":62,"occasions":["Evening","Fall/Winter","Date"],"tier":"Niche Gateway","bestFor":"Best for date nights and evenings out in cold to extreme cold weather; one or two sprays \u2014 it carries."},{"id":"nishane-hacivat","gender":"Unisex","house":"Nishane","name":"Hacivat","desc":"Pineapple in a cedar forest \u2014 bright, fresh, and distinctive","family":"Woody / Chypre","notes":["Pineapple","Bergamot","Oakmoss","Cedar"],"weight":"Medium","projection":"Strong","role":"Either","tempMin":55,"tempMax":90,"occasions":["Social","Travel","Daily","Warm Weather"],"tier":"Niche Tier 2","bestFor":"Best for travel and social settings in warm to hot weather; wear it with intention \u2014 projects well."},{"id":"nishane-hacivat-x","gender":"Unisex","house":"Nishane","name":"Hacivat X","desc":"Darker Hacivat \u2014 oud pushes the base deeper","family":"Woody / Oriental","notes":["Oud","Patchouli","Oakmoss","Cedar"],"weight":"Medium","projection":"Strong","role":"Base","tempMin":38,"tempMax":70,"occasions":["Evening","Date","Fall"],"tier":"Niche Tier 2","bestFor":"Best for date nights and evenings out in mild weather; wear it with intention \u2014 projects well."},{"id":"nishane-ani","gender":"Unisex","house":"Nishane","name":"Ani","desc":"Fig and raspberry over woody musk \u2014 earthy and distinctive","family":"Woody / Fruity","notes":["Fig","Raspberry","Musk","Vetiver"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":82,"occasions":["Social","Date","Transitional"],"tier":"Niche Tier 2","bestFor":"Best for date nights and social settings in cool through warm weather; approachable for most settings."},{"id":"nishane-erba-pura","gender":"Unisex","house":"Nishane","name":"Erba Pura","desc":"Fresh citrus and white musk \u2014 bright and summery","family":"Fresh / Musky","notes":["Citrus","White Musk","Sandalwood","Amber"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":58,"tempMax":85,"occasions":["Summer","Social","Travel"],"tier":"Niche Tier 2","bestFor":"Best for travel and social settings in warm to hot weather; refreshing and crowd-safe."},{"id":"initio-oud-greatness","gender":"Unisex","house":"Initio","name":"Oud for Greatness","desc":"Medicinal oud and saffron \u2014 powerful, distinctive, and not for everyone","family":"Woody / Oriental","notes":["Oud","Saffron","Musk","Ambergris"],"weight":"Heavy","projection":"Very Strong","role":"Base","tempMin":28,"tempMax":62,"occasions":["Evening","Fall/Winter","Bold"],"tier":"Niche Tier 2","bestFor":"Best for evenings out in cold weather; one or two sprays \u2014 it carries."},{"id":"initio-atomic-rose","gender":"Unisex","house":"Initio","name":"Atomic Rose","desc":"Bold rose and musk \u2014 the loudest rose you'll wear","family":"Floral / Musky","notes":["Rose","Musk","Ambroxan","Raspberry"],"weight":"Medium","projection":"Very Strong","role":"Either","tempMin":48,"tempMax":72,"occasions":["Social","Date","Evening"],"tier":"Niche Tier 2","bestFor":"Best for date nights and evenings out in mild weather; wear it with intention \u2014 projects well."},{"id":"initio-side-effect","gender":"Masculine","house":"Initio","name":"Side Effect","desc":"Vanilla and rum over tobacco \u2014 dark and gourmand","family":"Oriental / Gourmand","notes":["Vanilla","Rum","Tobacco","Musk"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":28,"tempMax":60,"occasions":["Evening","Fall/Winter","Date"],"tier":"Niche Tier 2","bestFor":"Best for date nights and evenings out in cold to extreme cold weather; one or two sprays \u2014 it carries."},{"id":"initio-rehab","gender":"Unisex","house":"Initio","name":"Rehab","desc":"Clean musk and sandalwood \u2014 the simplest in the line","family":"Woody / Musky","notes":["Sandalwood","Musk","Iris","White Cedar"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":82,"occasions":["Daily","Work","Social"],"tier":"Niche Tier 2","bestFor":"Best for the office and social settings in cool through warm weather; approachable for most settings."},{"id":"xerjoff-naxos","gender":"Masculine","house":"Xerjoff","name":"Naxos","desc":"Lavender, tobacco, and honey \u2014 the most seductive lavender in niche","family":"Oriental / Aromatic","notes":["Lavender","Tobacco","Honey","Vanilla"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":28,"tempMax":68,"occasions":["Evening","Date","Fall/Winter"],"tier":"Niche Tier 2","bestFor":"Best for date nights and evenings out in cool to cold weather; one or two sprays \u2014 it carries."},{"id":"xerjoff-erba-gold","gender":"Unisex","house":"Xerjoff","name":"Erba Gold","desc":"Fresh citrus and sandalwood \u2014 luminous Italian summer","family":"Fresh / Woody","notes":["Bergamot","Sandalwood","Musk","Iris"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":58,"tempMax":85,"occasions":["Summer","Travel","Social"],"tier":"Niche Tier 2","bestFor":"Best for travel and social settings in warm to hot weather; refreshing and crowd-safe."},{"id":"xerjoff-nios","gender":"Unisex","house":"Xerjoff","name":"Nio","desc":"Dark patchouli and tobacco \u2014 brooding and complex","family":"Woody / Oriental","notes":["Patchouli","Tobacco","Musk","Amber"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":28,"tempMax":60,"occasions":["Evening","Fall/Winter","Bold"],"tier":"Niche Tier 2","bestFor":"Best for evenings out in cold weather; one or two sprays \u2014 it carries."},{"id":"amouage-interlude","gender":"Masculine","house":"Amouage","name":"Interlude Man","desc":"Incense, birch, and oud \u2014 complex and difficult, in the best way","family":"Oriental / Woody","notes":["Incense","Birch Tar","Oud","Amber"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":28,"tempMax":62,"occasions":["Evening","Fall/Winter","Bold"],"tier":"Niche Tier 2","bestFor":"Best for evenings out in cold to extreme cold weather; one or two sprays \u2014 it carries."},{"id":"amouage-reflection","gender":"Masculine","house":"Amouage","name":"Reflection Man","desc":"White florals and sandalwood \u2014 luminous and refined","family":"Floral / Woody","notes":["Neroli","Iris","Sandalwood","Musk"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":82,"occasions":["Work","Smart Casual","Formal"],"tier":"Niche Tier 2","bestFor":"Best for formal occasions and the office in cool through warm weather; approachable for most settings."},{"id":"amouage-beach-hut","gender":"Masculine","house":"Amouage","name":"Beach Hut Man","desc":"Fresh citrus and vetiver \u2014 the accessible Amouage","family":"Fresh / Woody","notes":["Bergamot","Vetiver","Sea Notes","Musk"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":52,"tempMax":88,"occasions":["Social","Summer","Travel"],"tier":"Niche Tier 2","bestFor":"Best for travel and social settings in warm to hot weather; refreshing and crowd-safe."},{"id":"lelabo-santal33","gender":"Unisex","house":"Le Labo","name":"Santal 33","desc":"Cardamom, cedar, and musk \u2014 the scent of a cool person's apartment","family":"Woody / Musky","notes":["Cardamom","Iris","Violet","Sandalwood"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":48,"tempMax":82,"occasions":["Daily","Social","Versatile"],"tier":"Niche Tier 2","bestFor":"Best for social settings and everyday wear in cool through warm weather; approachable for most settings."},{"id":"lelabo-another13","gender":"Unisex","house":"Le Labo","name":"Another 13","desc":"White musk and ambroxan \u2014 almost nothing, somehow everything","family":"Musky / Fresh","notes":["Ambroxan","White Musk","Musk","Moss"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":50,"tempMax":85,"occasions":["Daily","Date","Intimate"],"tier":"Niche Tier 2","bestFor":"Best for date nights and everyday wear in warm to hot weather; refreshing and crowd-safe."},{"id":"lelabo-noir29","gender":"Unisex","house":"Le Labo","name":"Th\u00e9 Noir 29","desc":"Black tea and fig \u2014 earthy, slightly smoky, and refined","family":"Woody / Earthy","notes":["Black Tea","Fig","Vetiver","Musk"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":48,"tempMax":82,"occasions":["Work","Daily","Social"],"tier":"Niche Tier 2","bestFor":"Best for the office and social settings in mild weather; approachable for most settings."},{"id":"lelabo-patchouli24","gender":"Unisex","house":"Le Labo","name":"Patchouli 24","desc":"Smoky patchouli and birch \u2014 polarizing in the best way","family":"Woody / Smoky","notes":["Patchouli","Birch Tar","Musk","Vanilla"],"weight":"Heavy","projection":"Strong","role":"Base","tempMin":28,"tempMax":65,"occasions":["Evening","Bold","Fall/Winter"],"tier":"Niche Tier 2","bestFor":"Best for evenings out in cool to cold weather; one or two sprays \u2014 it carries."},{"id":"byredo-bal-afrique","gender":"Unisex","house":"Byredo","name":"Bal d'Afrique","desc":"African marigold and neroli \u2014 bright, earthy, and distinctive","family":"Floral / Woody","notes":["Marigold","Neroli","Musk","Vetiver"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":82,"occasions":["Social","Date","Daily"],"tier":"Niche Tier 2","bestFor":"Best for date nights and social settings in cool through warm weather; approachable for most settings."},{"id":"byredo-gypsy-water","gender":"Unisex","house":"Byredo","name":"Gypsy Water","desc":"Pine and vanilla \u2014 campfire at the edge of a forest","family":"Fresh / Woody","notes":["Pine","Incense","Vanilla","Musk"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":48,"tempMax":85,"occasions":["Social","Casual","Travel"],"tier":"Niche Tier 2","bestFor":"Best for travel and social settings in warm to hot weather; refreshing and crowd-safe."},{"id":"byredo-mojave-ghost","gender":"Unisex","house":"Byredo","name":"Mojave Ghost","desc":"Magnolia and sandalwood \u2014 quiet, arid, and distinctive","family":"Woody / Floral","notes":["Magnolia","Sandalwood","Ambrette","Musk"],"weight":"Medium","projection":"Moderate","role":"Either","tempMin":50,"tempMax":82,"occasions":["Daily","Work","Social"],"tier":"Niche Tier 2","bestFor":"Best for the office and social settings in cool through warm weather; approachable for most settings."},{"id":"byredo-santal33","gender":"Unisex","house":"Byredo","name":"Sundazed","desc":"Citrus and musk \u2014 warm summer morning","family":"Fresh / Musky","notes":["Citrus","Musk","Sandalwood","White Florals"],"weight":"Light","projection":"Moderate","role":"Accent","tempMin":60,"tempMax":88,"occasions":["Summer","Daytime","Casual"],"tier":"Niche Tier 2","bestFor":"Best for social settings in warm to hot weather; refreshing and crowd-safe."}];
+
+// ── State ──
+let wardrobe = JSON.parse(localStorage.getItem('sw_wardrobe') || '[]');
+let temp = parseInt(localStorage.getItem('sw_temp') || '68');
+let suggestions = JSON.parse(localStorage.getItem('sw_suggestions') || '[]');
+let wearReports = {};
+try { wearReports = JSON.parse(localStorage.getItem('sw_wear_reports') || '{}'); } catch(e) { wearReports = {}; }
+function saveWearReports() { try { localStorage.setItem('sw_wear_reports', JSON.stringify(wearReports)); } catch(e) {} }
+let activeOcc = 'All';
+let activeBuyOcc = 'All';
+let activeGender = 'All';
+let activeSoloOcc = 'All';
+let activeSoloGender = 'All';
+
+// occasion normalization — map catalog values to filter labels
+const OCC_MAP = {
+  'daily': 'Daily', 'work': 'Work', 'date': 'Date', 'evening': 'Evening',
+  'formal': 'Formal', 'social': 'Social', 'gym': 'Gym', 'travel': 'Travel',
+  'outdoors': 'Outdoors', 'smart casual': 'Work', 'active': 'Gym',
+  'warm weather': 'Daily', 'summer': 'Daily', 'beach': 'Travel',
+  'fall/winter': 'Evening', 'fall': 'Evening', 'outdoors': 'Outdoors',
+  'casual': 'Daily', 'intimate': 'Date', 'bold': 'Evening',
+  'transitional': 'Daily', 'layering tool': 'Daily', 'bold statement': 'Evening',
+  'versatile': 'Daily',
+};
+
+function occMatch(occasions, filter) {
+  if (filter === 'All') return true;
+  return occasions.some(o => {
+    const norm = OCC_MAP[o.toLowerCase()] || o;
+    return norm === filter || o === filter;
+  });
+}
+
+function setGender(g, btn) {
+  activeGender = g;
+  document.querySelectorAll('#comboGenderFilters .occ-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCombos();
+}
+
+function setOcc(occ, btn) {
+  activeOcc = occ;
+  document.querySelectorAll('#comboOccFilters .occ-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCombos();
+}
+
+// ── Wear Reports ──
+function wearKey(bottleId) { return bottleId; }
+
+function toggleWearForm(bottleId) {
+  const form = document.getElementById('wear-form-' + bottleId);
+  if (!form) return;
+  form.classList.toggle('open');
+}
+
+function setWearStar(bottleId, field, val) {
+  const container = document.getElementById('wear-stars-' + field + '-' + bottleId);
+  if (!container) return;
+  container.querySelectorAll('.wear-star').forEach((s, i) => {
+    s.classList.toggle('lit', i < val);
+    s.dataset.val = i + 1;
+  });
+  container.dataset.selected = val;
+}
+
+function submitWearReport(bottleId, bottleName) {
+  const tempRangeEl = document.getElementById('wear-temprange-' + bottleId);
+  const noteEl      = document.getElementById('wear-note-' + bottleId);
+  const projStars   = document.getElementById('wear-stars-proj-' + bottleId);
+  const lonStars    = document.getElementById('wear-stars-lon-' + bottleId);
+
+  const tempRange = tempRangeEl ? tempRangeEl.value : '?';
+  const note      = noteEl ? noteEl.value.trim() : '';
+  const proj      = projStars ? parseInt(projStars.dataset.selected || '0') : 0;
+  const lon       = lonStars  ? parseInt(lonStars.dataset.selected  || '0') : 0;
+
+  if (!note && !proj && !lon) return; // nothing to save
+
+  const key = wearKey(bottleId);
+  if (!wearReports[key]) wearReports[key] = [];
+  wearReports[key].unshift({
+    tempRange, note, proj, lon,
+    date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  });
+  saveWearReports();
+
+  // Close form and re-render solo
+  const form = document.getElementById('wear-form-' + bottleId);
+  if (form) { form.classList.remove('open'); if (noteEl) noteEl.value = ''; }
+  renderSolo();
+}
+
+function renderWearReports(bottleId) {
+  const reports = wearReports[wearKey(bottleId)] || [];
+  if (!reports.length) return '';
+  return `<div class="wear-reports">
+    ${reports.slice(0,5).map(r => `
+      <div class="wear-report-item">
+        <div class="wear-report-meta">🌡 ${escHtml(r.tempRange)}°F range · ${escHtml(r.date)}</div>
+        ${r.note ? `<div class="wear-report-note">"${escHtml(r.note)}"</div>` : ''}
+        <div class="wear-report-stars">
+          ${r.proj ? `Projection: ${'★'.repeat(r.proj)}${'☆'.repeat(5-r.proj)}` : ''}
+          ${r.proj && r.lon ? ' · ' : ''}
+          ${r.lon  ? `Longevity: ${'★'.repeat(r.lon)}${'☆'.repeat(5-r.lon)}`   : ''}
+        </div>
+      </div>`).join('')}
+  </div>`;
+}
+
+function starsHtml(bottleId, field) {
+  return `<div class="wear-stars" id="wear-stars-${field}-${bottleId}" data-selected="0">
+    ${[1,2,3,4,5].map(i => `<span class="wear-star" onclick="setWearStar('${bottleId}','${field}',${i})">☆</span>`).join('')}
+  </div>`;
+}
+
+function setSoloGender(g, btn) {
+  activeSoloGender = g;
+  document.querySelectorAll('#soloGenderFilters .occ-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderSolo();
+}
+
+function setSoloOcc(occ, btn) {
+  activeSoloOcc = occ;
+  document.querySelectorAll('#soloOccFilters .occ-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderSolo();
+}
+
+function onSoloSlider(v) { setTemp(parseInt(v)); renderSolo(); }
+
+function renderSolo() {
+  const el = document.getElementById('soloResults');
+  const soloSlider = document.getElementById('soloTempSlider');
+  if (soloSlider) soloSlider.value = temp;
+  const soloDisp = document.getElementById('soloTempDisplay');
+  if (soloDisp) soloDisp.textContent = temp + '°F';
+  const soloBand = document.getElementById('soloTempBand');
+  if (soloBand) soloBand.textContent = getTempBand(temp).label;
+
+  const owned = CATALOG.filter(f => wardrobe.includes(f.id));
+  if (!owned.length) {
+    el.innerHTML = '<div class="no-results"><strong>No wardrobe yet</strong>Add some bottles in My Wardrobe first.</div>';
+    return;
+  }
+  const gf = activeSoloGender === 'All'
+    ? owned
+    : owned.filter(f => !f.gender || f.gender === activeSoloGender || f.gender === 'Unisex');
+  const inRange = gf.filter(f =>
+    temp >= f.tempMin && temp <= f.tempMax &&
+    occMatch(f.occasions, activeSoloOcc)
+  );
+  if (!inRange.length) {
+    el.innerHTML = `<div class="no-results"><strong>No Solo Missions at ${temp}°F</strong>Try adjusting the temperature or occasion filter.</div>`;
+    return;
+  }
+
+  // Temperature-aware projection note: heat amplifies, cold suppresses
+  function tempProjectionNote(proj, t, tempMin) {
+    // Within 10°F of the bottle's lower limit — honest uncertainty note
+    if (t <= tempMin + 10) {
+      return `⚠️ Near the edge of this bottle's tested range — projection behavior here is an estimate. Try it and report back so we can dial this in.`;
+    }
+    if (t >= 80) {
+      if (proj === 'Very Strong') return '🔥 Very strong at this heat — one spray is enough. It will project further than usual.';
+      if (proj === 'Strong')      return '🔥 Heat amplifies this — it will throw further than the label suggests. Start with one spray.';
+      if (proj === 'Moderate')    return '🌡 Warm weather boosts this significantly — expect stronger presence than you might expect from this bottle.';
+      return '☀️ Heat helps projection here — you may be surprised how far this carries.';
+    } else if (t >= 65) {
+      if (proj === 'Very Strong') return 'Very strong projection — one spray on the neck is enough.';
+      if (proj === 'Strong')      return 'Strong projection at this temperature — no need to over-apply.';
+      if (proj === 'Moderate')    return 'Moderate projection — comfortable for most settings without being too loud.';
+      return 'Lighter projection in this range — you can apply a touch more if needed.';
+    } else if (t >= 50) {
+      if (proj === 'Very Strong') return 'Still projects well in the cool — one or two sprays.';
+      if (proj === 'Strong')      return 'Good projection in the cool, but slightly more restrained than in warmth.';
+      if (proj === 'Moderate')    return '❄️ Cool air tightens projection — you may want an extra spray compared to warm weather.';
+      return '❄️ Light projection in this temperature — apply closer to skin, consider two spots.';
+    } else {
+      if (proj === 'Very Strong') return 'Still projects in the cold, but the opening may be slower. Give it time to bloom.';
+      if (proj === 'Strong')      return '🧊 Cold suppresses projection — this will stay closer to skin. Layer it or add a spray.';
+      if (proj === 'Moderate')    return '🧊 Cold air pulls projection in tight — consider layering this with a base to amplify it.';
+      return '🧊 Minimal throw in this cold — best layered under a heavier base.';
+    }
+  }
+
+  const applyMap = {
+    'Daily':    { pts: 'Back of neck + inner wrist.', extra: '' },
+    'Work':     { pts: 'Back of neck + inner wrist.', extra: '' },
+    'Formal':   { pts: 'Back of neck + inner wrist.', extra: 'If your collar is open, add one spray near the collarbone.' },
+    'Evening':  { pts: 'Back of neck + inner wrist.', extra: 'If your collar is open, add chest for presence.' },
+    'Date':     { pts: 'Back of neck + inner wrist.', extra: 'For extra presence: light mist into hair or behind the ear — scent releases as you move.' },
+    'Social':   { pts: 'Back of neck + inner wrist.', extra: 'Optional: light mist into hair or behind the ear.' },
+    'Gym':      { pts: 'Back of neck + inner wrist.', extra: '' },
+    'Travel':   { pts: 'Back of neck + inner wrist.', extra: '' },
+    'Outdoors': { pts: 'Back of neck + behind the knee.', extra: 'Walking warms the back of the knee — scent rises through the day.' },
+  };
+  el.innerHTML = inRange.map(f => {
+    const occ = activeSoloOcc !== 'All' ? activeSoloOcc : (f.occasions[0] ? (OCC_MAP[f.occasions[0].toLowerCase()] || 'Daily') : 'Daily');
+    const spots = applyMap[occ] || applyMap['Daily'];
+    const extraNote = spots.extra ? ` ${spots.extra}` : '';
+    const projNote = tempProjectionNote(f.projection, temp, f.tempMin);
+    return `
+    <div class="combo-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+        <div>
+          <div class="combo-name">${f.name}</div>
+          <div class="combo-sub">${f.house}</div>
+        </div>
+        <span class="badge badge-solo">Solo Mission</span>
+      </div>
+      <div class="combo-desc">${f.desc}</div>
+      ${f.bestFor ? `<div style="font-size:12px;color:var(--accent);margin-bottom:8px;font-style:italic">✦ ${f.bestFor}</div>` : ''}
+      <div class="combo-tags">
+        <span class="tag tag-family">${f.family}</span>
+        <span class="tag tag-weight">${tip(f.weight)} weight</span>
+        <span class="tag tag-proj">${tip(f.projection)} projection</span>
+        ${f.occasions.slice(0,2).map(o => `<span class="tag tag-occasion">${OCC_MAP[o.toLowerCase()]||o}</span>`).join('')}
+      </div>
+      <div class="apply-hint" style="margin-top:8px">
+        <span class="apply-icon">📡</span>
+        <span>${projNote}</span>
+      </div>
+      <div class="apply-hint">
+        <span class="apply-icon">📍</span>
+        <strong>${spots.pts}</strong>${extraNote} Don't rub — let it dry down.
+        <a href="#" onclick="switchTab('learn');return false;" style="color:var(--accent);text-decoration:none;margin-left:4px">Pulse point guide →</a>
+      </div>
+      ${renderWearReports(f.id)}
+      <button class="wear-btn" onclick="toggleWearForm('${f.id}')">📝 Share your experience with ${f.name}</button>
+      <div class="wear-form" id="wear-form-${f.id}">
+        <div class="wear-form-title">Your Wear Report</div>
+        <div class="wear-row">
+          <span class="wear-label">Temp worn</span>
+          <select class="wear-select" id="wear-temprange-${f.id}">
+            <option value="80+">80°F+ (Hot)</option>
+            <option value="70-79">70–79°F (Warm)</option>
+            <option value="60-69" selected>60–69°F (Mild)</option>
+            <option value="50-59">50–59°F (Cool)</option>
+            <option value="40-49">40–49°F (Cold)</option>
+            <option value="below-40">Below 40°F (Very Cold)</option>
+          </select>
+        </div>
+        <div class="wear-row">
+          <span class="wear-label">Projection</span>
+          ${starsHtml(f.id, 'proj')}
+        </div>
+        <div class="wear-row">
+          <span class="wear-label">Longevity</span>
+          ${starsHtml(f.id, 'lon')}
+        </div>
+        <textarea class="wear-textarea" id="wear-note-${f.id}" placeholder="What happened? How did it perform, what surprised you, would you wear it here again?"></textarea>
+        <button class="wear-submit" onclick="submitWearReport('${f.id}','${f.name.replace(/'/g,"\\'")}')">Save Report</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function setBuyOcc(occ, btn) {
+  activeBuyOcc = occ;
+  document.querySelectorAll('#buyOccFilters .occ-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderBuy();
+}
+
+// ── Tooltips data ──
+const TIPS = {
+  'Base': 'Goes on first. Heavier and longer-lasting — it\'s the foundation the other fragrance sits on.',
+  'Accent': 'Goes on second. Lighter or brighter — adds the first thing people smell when near you.',
+  'Either': 'Flexible — works as a base or an accent depending on what you pair it with.',
+  'Light': 'Airy and easy. Fades in 4–6 hrs. Best in warm weather. Hard to overdo.',
+  'Medium': 'The everyday range. Noticeable without announcing itself. Works in most temperatures.',
+  'Heavy': 'Rich and dense. Lasts longest. Best in cold — heat makes heavy fragrances overpowering.',
+  'Soft': 'Stays close to your skin. People notice it only when they\'re near you.',
+  'Moderate': 'Noticeable at conversation distance. Leaves a trace in a room.',
+  'Strong': 'Fills a room. People will smell you before they see you. Use fewer sprays.',
+};
+
+function tip(term) {
+  const t = TIPS[term] || '';
+  if (!t) return `<span>${term}</span>`;
+  return `<span class="tooltip-wrap"><span class="tooltip-trigger">${term}</span><span class="tooltip-box">${t}</span></span>`;
+}
+
+// ── Tab switching ──
+function switchTab(id) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  const idx = ['wardrobe','solo','combos','buy','learn','suggest'].indexOf(id);
+  document.querySelectorAll('.tab')[idx].classList.add('active');
+  if (id === 'solo')   renderSolo();
+  if (id === 'combos') renderCombos();
+  if (id === 'buy')    renderBuy();
+  if (id === 'suggest') renderSuggestLog();
+}
+
+// ── Temperature ──
+function getTempBand(t) {
+  if (t >= 80) return { label: 'Hot (80°F+)', short: 'Hot' };
+  if (t >= 70) return { label: 'Warm (70–79°F)', short: 'Warm' };
+  if (t >= 60) return { label: 'Mild (60–69°F)', short: 'Mild' };
+  if (t >= 50) return { label: 'Cool (50–59°F)', short: 'Cool' };
+  if (t >= 40) return { label: 'Cold (40–49°F)', short: 'Cold' };
+  if (t >= 30) return { label: 'Very Cold (30–39°F)', short: 'Very Cold' };
+  return { label: 'Extreme Cold (< 30°F)', short: 'Extreme Cold' };
+}
+
+function setTemp(t, source) {
+  temp = t;
+  localStorage.setItem('sw_temp', t);
+  const band = getTempBand(t);
+  document.getElementById('tempDisplay').textContent = t + '°F';
+  document.getElementById('tempBand').textContent = band.label;
+  document.getElementById('tempSlider').value = t;
+  document.getElementById('comboTempDisplay').textContent = t + '°F';
+  document.getElementById('comboTempBand').textContent = band.label;
+  document.getElementById('comboTempSlider').value = t;
+  document.getElementById('soloTempDisplay').textContent = t + '°F';
+  document.getElementById('soloTempBand').textContent = band.label;
+  document.getElementById('soloTempSlider').value = t;
+}
+
+function onSlider(v) { setTemp(parseInt(v)); }
+function onComboSlider(v) { setTemp(parseInt(v)); renderCombos(); }
+
+async function getWeather() {
+  const st = document.getElementById('weatherStatus');
+  st.className = 'status-line'; st.textContent = 'Getting your location…';
+  if (!navigator.geolocation) { st.className='status-line err'; st.textContent='Geolocation not supported. Use the slider.'; return; }
+  navigator.geolocation.getCurrentPosition(async pos => {
+    st.textContent = 'Fetching temperature…';
+    try {
+      const { latitude: lat, longitude: lon } = pos.coords;
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&temperature_unit=fahrenheit`);
+      const d = await r.json();
+      const t = Math.round(d.current_weather.temperature);
+      setTemp(t, 'location');
+      st.className = 'status-line ok'; st.textContent = `✓ Live temperature: ${t}°F`;
+    } catch(e) {
+      st.className='status-line err'; st.textContent = 'Could not fetch weather. Use the slider.';
+    }
+  }, () => { st.className='status-line err'; st.textContent='Location denied. Use the slider.'; });
+}
+
+// ── Wardrobe ──
+function saveWardrobe() { localStorage.setItem('sw_wardrobe', JSON.stringify(wardrobe)); }
+
+function renderWardrobe() {
+  const el = document.getElementById('wardrobeChips');
+  if (!wardrobe.length) {
+    el.innerHTML = '<span class="empty-wardrobe">Your wardrobe is empty — search above to add bottles</span>';
+    return;
+  }
+  el.innerHTML = wardrobe.map(id => {
+    const f = CATALOG.find(c => c.id === id);
+    if (!f) return '';
+    return `<div class="chip">${f.house} ${f.name}<button class="chip-remove" onclick="removeFromWardrobe('${id}')" title="Remove">×</button></div>`;
+  }).join('');
+}
+
+function addToWardrobe(id) {
+  if (!wardrobe.includes(id)) {
+    wardrobe.push(id);
+    saveWardrobe();
+    renderWardrobe();
+  }
+  document.getElementById('wardrobeSearch').value = '';
+  document.getElementById('wardrobeDropdown').classList.remove('open');
+}
+
+function removeFromWardrobe(id) {
+  wardrobe = wardrobe.filter(w => w !== id);
+  saveWardrobe();
+  renderWardrobe();
+}
+
+function onSearch() {
+  const q = document.getElementById('wardrobeSearch').value.toLowerCase().trim();
+  const dd = document.getElementById('wardrobeDropdown');
+  if (!q) { dd.classList.remove('open'); return; }
+  const matches = CATALOG.filter(f =>
+    f.name.toLowerCase().includes(q) ||
+    f.house.toLowerCase().includes(q) ||
+    f.family.toLowerCase().includes(q)
+  ).slice(0, 12);
+  if (!matches.length) { dd.classList.remove('open'); return; }
+  dd.innerHTML = matches.map(f =>
+    `<div class="dropdown-item" onclick="addToWardrobe('${f.id}')">
+      <div>${f.name}</div>
+      <div class="di-house">${f.house} · ${f.family}</div>
+    </div>`
+  ).join('');
+  dd.classList.add('open');
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) {
+    document.getElementById('wardrobeDropdown').classList.remove('open');
+  }
+});
+
+// ── Curated pairings (hand-tested, show first) ──
+// Format: [baseId, accentId, note, tempMin, tempMax]
+const CURATED = [
+  // From your actual wardrobe sessions
+  ["nishane-hacivat","pdm-althair","Hacivat's pineapple-wood goes loud with Althaïr's ambroxan behind it — projection doubles without changing the character.",55,68],
+  // Hacivat + Sedley removed from curated — untested; Sedley's spearmint is uncertain in cold.
+  ["pdm-layton","pdm-althair","Layton's apple-vanilla sits perfectly over Althaïr's clean musk base. The ambroxan locks Layton in place for hours.",52,68],
+  ["pdm-herod","pdm-althair","Althaïr amplifies Herod's tobacco without adding weight. One of the most useful cold-weather combos.",38,60],
+  ["pdm-herod","mfk-grand-soir","Tobacco and amber — Herod as the deep base, Grand Soir's benzoin on top. Rich, intimate, and refined. Best 50–58°F.",50,58],
+  ["pdm-althair","pdm-haltane","Haltane's dry tobacco over Althaïr's ambroxan projection. The cedar in Haltane rides the musk cleanly.",38,60],
+  ["tf-oud-wood","pdm-althair","Oud Wood's spiced rosewood gets pushed further by Althaïr. Strong — one spray of each.",45,68],
+  ["tf-tobacco-vanille","pdm-althair","Tobacco Vanille becomes a room presence with Althaïr underneath it. Cold weather only.",35,55],
+  ["bk-angels-share","pdm-althair","Angels Share's cognac-vanilla over Althaïr's projection base — luxurious cold-weather pairing.",38,58],
+  ["bk-apple-brandy","pdm-althair","Althaïr solves Apple Brandy's soft projection. The boozy apple gets lifted without changing its character.",45,65],
+  // Layton + Sedley removed — untested; Sedley's floor raised to 70°F, making the original 60–72 window invalid.
+  ["pdm-layton","nishane-hacivat","Layton's apple-vanilla sweetness over Hacivat's pineapple-wood — both crowd-pleasers that stack cleanly without fighting. Layton on skin first, Hacivat on top.",60,78],
+  ["nishane-hacivat","nishane-hacivat-x","Hacivat as accent over Hacivat X's darker oud base — a layered take on the same DNA.",48,70],
+  ["mfk-grand-soir","pdm-althair","Grand Soir's amber pushed by Althaïr underneath — quiet on application, grows over time.",45,65],
+  ["pdm-herod","bk-angels-share","Two heavy hitters — Herod base, Angels Share on top. One spray each, cold weather only. Serious combo.",38,52],
+  ["tf-oud-wood","nishane-hacivat","Oud Wood base, Hacivat as the fresh top note — the pineapple softens oud's smokiness.",50,68],
+];
+
+// ── Clash rules — family combos to block ──
+const CLASH_PAIRS = [
+  ["Aquatic","Oriental / Gourmand"],["Aquatic","Gourmand"],
+  ["Fresh / Aquatic","Oriental / Gourmand"],["Fresh / Aquatic","Gourmand / Woody"],
+  ["Aquatic / Fresh","Oriental / Gourmand"],
+  ["Fresh / Citrus","Oriental / Gourmand"],
+  ["Fresh / Spicy","Oriental / Gourmand"],
+  ["Musky / Fresh","Oriental / Gourmand"],
+];
+
+function familiesClash(f1, f2) {
+  return CLASH_PAIRS.some(([a, b]) =>
+    (f1.includes(a) && f2.includes(b)) || (f2.includes(a) && f1.includes(b))
+  );
+}
+
+// ── Community ratings (stored in localStorage) ──
+// Each entry: { up, down, myVote, voters }
+// voters = number of people who own both bottles and have rated this pair
+// (on this device, voters = total votes cast, since we don't have a real user count)
+let ratings = {};
+try { ratings = JSON.parse(localStorage.getItem('sw_ratings') || '{}'); } catch(e) {}
+
+function saveRatings() {
+  try { localStorage.setItem('sw_ratings', JSON.stringify(ratings)); } catch(e) {}
+}
+
+function getRatingKey(name) {
+  return name.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');
+}
+
+// Sliding approval threshold: drops as voter pool grows.
+// ≤5 voters  → 60%  |  ≤10 → 50%  |  ≤25 → 40%  |  ≤100 → 30%  |  >100 → 20%
+function communityThreshold(voters) {
+  if (voters <= 5)   return 0.60;
+  if (voters <= 10)  return 0.50;
+  if (voters <= 25)  return 0.40;
+  if (voters <= 100) return 0.30;
+  return 0.20;
+}
+
+function isCommunityPick(r) {
+  const total = (r.up || 0) + (r.down || 0);
+  if (total < 3) return false; // need at least 3 votes before the badge can fire
+  const threshold = communityThreshold(total);
+  return (r.up / total) >= threshold;
+}
+
+function rateCombo(key, vote) {
+  if (!ratings[key]) ratings[key] = { up: 0, down: 0, myVote: null };
+  const r = ratings[key];
+  if (r.myVote === vote) {
+    r[vote === 'up' ? 'up' : 'down'] = Math.max(0, r[vote === 'up' ? 'up' : 'down'] - 1);
+    r.myVote = null;
+  } else {
+    if (r.myVote) r[r.myVote === 'up' ? 'up' : 'down'] = Math.max(0, r[r.myVote === 'up' ? 'up' : 'down'] - 1);
+    r[vote === 'up' ? 'up' : 'down']++;
+    r.myVote = vote;
+  }
+  saveRatings();
+  renderCombos();
+}
+
+// ── Bridge note detection ──
+// Returns true if the two fragrances share a key note keyword
+function hasBridgeNote(f1, f2) {
+  if (!f1.keyNotes || !f2.keyNotes) return false;
+  const n1 = f1.keyNotes.toLowerCase().split(/[,\/\s]+/);
+  const n2 = f2.keyNotes.toLowerCase().split(/[,\/\s]+/);
+  const bridgeWords = ['cedar','vanilla','sandalwood','amber','musk','oud','tobacco','rose','vetiver','patchouli','bergamot','leather','iris','jasmine','wood','woody'];
+  return bridgeWords.some(w => n1.includes(w) && n2.includes(w));
+}
+
+// ── Weight order guard ──
+// Returns [base, accent] in correct order (heavier first), or null if both same
+const WEIGHT_ORDER = { 'Light': 1, 'Light-Medium': 2, 'Medium': 3, 'Medium-Heavy': 4, 'Heavy': 5 };
+function orderByWeight(f1, f2) {
+  const w1 = WEIGHT_ORDER[f1.weight] || 3;
+  const w2 = WEIGHT_ORDER[f2.weight] || 3;
+  if (w1 >= w2) return [f1, f2];
+  return [f2, f1];
+}
+
+// ── Combo engine ──
+function renderCombos() {
+  const el = document.getElementById('comboResults');
+  const owned = CATALOG.filter(f => wardrobe.includes(f.id));
+  if (!owned.length) {
+    el.innerHTML = '<div class="no-results"><strong>No wardrobe yet</strong>Add some bottles in My Wardrobe first.</div>';
+    return;
+  }
+
+  // Filter by gender, then temp, then occasion
+  const genderFiltered = activeGender === 'All'
+    ? owned
+    : owned.filter(f => !f.gender || f.gender === activeGender || f.gender === 'Unisex');
+  const inRange = genderFiltered.filter(f =>
+    temp >= f.tempMin && temp <= f.tempMax &&
+    occMatch(f.occasions, activeOcc)
+  );
+  if (!inRange.length) {
+    const band = getTempBand(temp);
+    const occNote = activeOcc !== 'All' ? ` for ${activeOcc}` : '';
+    el.innerHTML = `<div class="no-results"><strong>No matches at ${temp}°F${occNote}</strong>Try a different occasion filter or adjust the temperature.</div>`;
+    return;
+  }
+
+  const combos = [];
+  const seenNames = new Set();
+
+  // ── 1. Curated pairings first ──
+  CURATED.forEach(([baseId, accId, note, cMin, cMax]) => {
+    if (temp < cMin || temp > cMax) return;
+    const base = CATALOG.find(f => f.id === baseId);
+    const acc  = CATALOG.find(f => f.id === accId);
+    if (!base || !acc) return;
+    if (!wardrobe.includes(baseId) && !wardrobe.includes(accId)) return;
+    if (!occMatch(base.occasions, activeOcc) && !occMatch(acc.occasions, activeOcc)) return;
+    const name = `${base.name} + ${acc.name}`;
+    if (seenNames.has(name)) return;
+    seenNames.add(name);
+    combos.push({
+      type: 'layer', label: '✓ Tested Combo', curated: true,
+      name, sub: `${base.house} · ${acc.house}`,
+      baseName: base.name, baseHouse: base.house,
+      accName: acc.name,   accHouse: acc.house,
+      desc: note,
+      tags: [base.family, acc.family, `${tip(base.weight)} + ${tip(acc.weight)}`,
+             base.gender === acc.gender ? base.gender : 'Unisex',
+             ...base.occasions.filter(o => acc.occasions.includes(o)).slice(0,2)]
+    });
+  });
+
+  // ── 2. Generated pairs (clash-filtered, bridge-boosted, weight-ordered) ──
+  const eligible = inRange.filter(f => f.role === 'Base' || f.role === 'Accent' || f.role === 'Either');
+  const generatedRaw = [];
+
+  for (let i = 0; i < eligible.length; i++) {
+    for (let j = i + 1; j < eligible.length; j++) {
+      const [f1, f2] = [eligible[i], eligible[j]];
+      const pairKey = [f1.name, f2.name].sort().join('|');
+      if (seenNames.has(pairKey)) continue;
+      // Clash guard
+      if (familiesClash(f1.family, f2.family)) continue;
+      // Weight guard: no two Heavies in warm weather
+      if (temp > 65 && f1.weight === 'Heavy' && f2.weight === 'Heavy') continue;
+      // Projection guard: no two Very Strongs together above 65°F; no two Strongs above 80°F
+      if (temp > 65 && f1.projection === 'Very Strong' && f2.projection === 'Very Strong') continue;
+      if (temp > 80 && f1.projection === 'Strong' && f2.projection === 'Strong'
+          && f1.id !== 'pdm-althair' && f2.id !== 'pdm-althair') continue;
+      // Weight-order: heavier goes first as base
+      const [base, acc] = orderByWeight(f1, f2);
+      const bridge = hasBridgeNote(base, acc);
+      const name = `${base.name} + ${acc.name}`;
+      seenNames.add(pairKey);
+      generatedRaw.push({
+        type: 'layer', label: 'Suggested', curated: false, bridge,
+        name, sub: `${base.house} · ${acc.house}`,
+        baseName: base.name, baseHouse: base.house,
+        accName: acc.name,   accHouse: acc.house,
+        desc: bridge
+          ? `These share a bridge note — the layering is more likely to blend than conflict.`
+          : `${base.family} base under ${acc.family} accent.`,
+        tags: [base.family, acc.family, `${tip(base.weight)} + ${tip(acc.weight)}`, ...base.occasions.filter(o => acc.occasions.includes(o)).slice(0,2)]
+      });
+    }
+  }
+  // Bridge-note pairs first within generated
+  generatedRaw.sort((a, b) => (b.bridge ? 1 : 0) - (a.bridge ? 1 : 0));
+  combos.push(...generatedRaw);
+
+  const unique = combos.slice(0, 14);
+
+  if (!unique.length) {
+    el.innerHTML = `<div class="no-results"><strong>No combos found</strong>Your owned bottles don\'t pair at this temperature. Try adjusting the temp slider.</div>`;
+    return;
+  }
+
+  el.innerHTML = unique.map(c => {
+    const occ = activeOcc !== 'All' ? activeOcc : (c.tags.find(t => ['Daily','Work','Date','Evening','Formal','Social','Gym','Travel','Outdoors'].includes(t)) || 'Daily');
+    const applyMap = {
+      'Daily':    { base: 'back of neck', acc: 'inner wrist',   extra: '' },
+      'Work':     { base: 'back of neck', acc: 'inner wrist',   extra: '' },
+      'Formal':   { base: 'back of neck', acc: 'inner wrist',   extra: 'If your collar is open, add one spray near the collarbone.' },
+      'Evening':  { base: 'back of neck', acc: 'inner wrist',   extra: 'If your collar is open, add chest for presence.' },
+      'Date':     { base: 'back of neck', acc: 'inner wrist',   extra: 'For extra presence: light mist into the hair (bottle a foot away) — or behind the ear if you prefer. Both release scent as you move.' },
+      'Social':   { base: 'back of neck', acc: 'inner wrist',   extra: 'Optional: light mist into the hair, or behind the ear — scent releases naturally as you move.' },
+      'Gym':      { base: 'back of neck', acc: 'inner wrist',   extra: '' },
+      'Travel':   { base: 'back of neck', acc: 'inner wrist',   extra: '' },
+      'Outdoors': { base: 'back of neck', acc: 'behind the knee', extra: 'Walking warms the back of the knee — scent rises through the day.' },
+    };
+    const spots = applyMap[occ] || applyMap['Daily'];
+    const extraNote = spots.extra ? ` ${spots.extra}` : '';
+    const applyHint = c.type === 'solo'
+      ? `<strong>Back of neck</strong> + <strong>inner wrist</strong>. Don't rub — let it dry down.${extraNote} <a href="#" onclick="switchTab('learn');return false;" style="color:var(--accent);text-decoration:none">Pulse point guide →</a>`
+      : `① <strong>Base → ${spots.base}.</strong> ② Wait 20–30 sec. ③ <strong>Accent → ${spots.acc}.</strong> Don't rub either spot.${extraNote} <a href="#" onclick="switchTab('learn');return false;" style="color:var(--accent);text-decoration:none">Full guide →</a>`;
+    const rKey = getRatingKey(c.name);
+    const r = ratings[rKey] || { up: 0, down: 0, myVote: null };
+    const totalVotes = (r.up || 0) + (r.down || 0);
+    const approvalPct = totalVotes > 0 ? Math.round((r.up / totalVotes) * 100) : 0;
+    const isCommunity = !c.curated && isCommunityPick(r);
+    const label = isCommunity ? `⭐ Community Pick · ${approvalPct}% approval` : c.label;
+    const badgeClass = isCommunity ? 'badge-community' : (c.curated ? 'badge-curated' : (c.type === 'solo' ? 'badge-solo' : 'badge-layer'));
+    const cardClass  = isCommunity ? 'combo-card community-card' : (c.curated ? 'combo-card curated-card' : 'combo-card');
+    const upClass    = r.myVote === 'up' ? 'rating-btn voted-up' : 'rating-btn';
+    const downClass  = r.myVote === 'down' ? 'rating-btn voted-down' : 'rating-btn';
+    const needed = Math.round(communityThreshold(Math.max(totalVotes, 1)) * 100);
+    let voteNote;
+    if (isCommunity) {
+      voteNote = `${approvalPct}% approval · ${totalVotes} vote${totalVotes !== 1 ? 's' : ''} · Community Pick ✓`;
+    } else if (totalVotes === 0) {
+      voteNote = `Be the first to rate — early votes carry the most weight`;
+    } else if (totalVotes < 3) {
+      voteNote = `${totalVotes} vote${totalVotes !== 1 ? 's' : ''} so far · ${needed}% approval needed · Your vote counts`;
+    } else {
+      voteNote = `${approvalPct}% approval · ${totalVotes} vote${totalVotes !== 1 ? 's' : ''} · ${needed}% needed for Community Pick`;
+    }
+    const ratingRow = c.type !== 'solo' ? `
+      <div class="combo-rating">
+        <span class="rating-label">${voteNote}</span>
+        <button class="${upClass}" onclick="rateCombo('${rKey}','up')">👍 <span class="rating-count">${r.up || ''}</span></button>
+        <button class="${downClass}" onclick="rateCombo('${rKey}','down')">👎 <span class="rating-count">${r.down || ''}</span></button>
+      </div>` : '';
+    const layerSteps = c.type === 'layer' && c.baseName ? `
+      <div class="layer-steps">
+        <div class="layer-step layer-step-base">
+          <div class="layer-step-num">① Base — apply first</div>
+          <div class="layer-step-name">${c.baseName}</div>
+          <div class="layer-step-house">${c.baseHouse}</div>
+        </div>
+        <div class="layer-step-arrow">→</div>
+        <div class="layer-step layer-step-acc">
+          <div class="layer-step-num">② Accent — apply second</div>
+          <div class="layer-step-name">${c.accName}</div>
+          <div class="layer-step-house">${c.accHouse}</div>
+        </div>
+      </div>` : '';
+    return `
+    <div class="${cardClass}">
+      <div class="combo-header">
+        <span class="combo-badge ${badgeClass}">${label}</span>
+        <div style="flex:1">
+          <div class="combo-name">${c.type === 'solo' ? c.name : ''}</div>
+          <div class="combo-sub">${c.type === 'solo' ? c.sub : ''}</div>
+        </div>
+      </div>
+      ${layerSteps}
+      <div class="combo-desc">${c.desc}</div>
+      <div class="combo-tags">${c.tags.map(t => {
+        const tl = t.toLowerCase();
+        if (tl.includes('weight')) return `<span class="tag tag-weight">${t}</span>`;
+        if (tl.includes('projection')) return `<span class="tag tag-proj">${t}</span>`;
+        const occNames = ['daily','work','date','evening','formal','social','gym','travel','outdoors','masculine','feminine','unisex'];
+        if (occNames.some(o => tl === o)) return `<span class="tag tag-occasion">${t}</span>`;
+        return `<span class="tag tag-family">${t}</span>`;
+      }).join('')}</div>
+      <div class="combo-apply">📍 ${applyHint}</div>
+      ${ratingRow}
+    </div>`;
+  }).join('');
+}
+
+// ── Buy Next engine ──
+function renderBuy() {
+  const el = document.getElementById('buyResults');
+  const owned = CATALOG.filter(f => wardrobe.includes(f.id));
+  if (!owned.length) {
+    el.innerHTML = '<div class="no-results"><strong>Add fragrances to your wardrobe first</strong>We\'ll recommend bottles that complement what you already own.</div>';
+    return;
+  }
+
+  // Find gaps: temp ranges and roles not covered
+  const ownedTempRanges = owned.map(f => ({ min: f.tempMin, max: f.tempMax }));
+  const ownedRoles = owned.map(f => f.role);
+  const ownedFamilies = [...new Set(owned.map(f => f.family))];
+
+  const scored = CATALOG.filter(f => !wardrobe.includes(f.id) && occMatch(f.occasions, activeBuyOcc)).map(f => {
+    let score = 0;
+    let reasons = [];
+
+    // Gap: role not covered
+    if (!ownedRoles.includes(f.role) || (f.role === 'Base' && !ownedRoles.filter(r=>r==='Base').length)) {
+      score += 3;
+      reasons.push(`adds a ${tip(f.role)} role you don't have`);
+    }
+
+    // Gap: temp range not covered
+    const coveredAtMin = ownedTempRanges.some(r => f.tempMin >= r.min && f.tempMin <= r.max);
+    const coveredAtMax = ownedTempRanges.some(r => f.tempMax >= r.min && f.tempMax <= r.max);
+    if (!coveredAtMin && !coveredAtMax) {
+      score += 4;
+      reasons.push(`covers ${f.tempMin}–${f.tempMax}°F, a range you don't have`);
+    } else if (!coveredAtMin || !coveredAtMax) {
+      score += 2;
+      reasons.push(`extends your temperature range`);
+    }
+
+    // New scent family
+    if (!ownedFamilies.includes(f.family)) {
+      score += 2;
+      reasons.push(`brings a new ${f.family} dimension`);
+    }
+
+    // Good layering pairs with what you own
+    const pairCount = owned.filter(o => {
+      if (o.id === f.id) return false;
+      const tempOverlap = f.tempMin <= o.tempMax && f.tempMax >= o.tempMin;
+      const roleCompat = (f.role === 'Base' && (o.role === 'Accent' || o.role === 'Either')) ||
+                         (f.role === 'Accent' && (o.role === 'Base' || o.role === 'Either')) ||
+                         (f.role === 'Either');
+      return tempOverlap && roleCompat;
+    }).length;
+    score += pairCount;
+    if (pairCount > 0) reasons.push(`pairs with ${pairCount} of your current bottle${pairCount>1?'s':''}`);
+
+    return { f, score, reasons };
+  }).filter(x => x.score > 0).sort((a,b) => b.score - a.score).slice(0, 8);
+
+  if (!scored.length) {
+    const occNote = activeBuyOcc !== 'All' ? ` for ${activeBuyOcc}` : '';
+    el.innerHTML = `<div class="no-results"><strong>Great coverage${occNote}!</strong>Try a different occasion filter or add more bottles to your wardrobe.</div>`;
+    return;
+  }
+
+  const searchQ = f => encodeURIComponent(`${f.house} ${f.name}`);
+
+  el.innerHTML = scored.map(({ f, reasons }) => {
+    const decantUrl = `https://www.scentplit.com/search?q=${searchQ(f)}`;
+    const isNiche   = f.tier && f.tier.toLowerCase().includes('niche');
+    // Niche → Beautylish (carries most niche houses, has affiliate program)
+    // Designer → Sephora (broad inventory, affiliate program)
+    const fullUrl   = isNiche
+      ? `https://www.beautylish.com/shop/search?q=${searchQ(f)}`
+      : `https://www.sephora.com/search?keyword=${searchQ(f)}`;
+    const fullLabel = isNiche ? '🛍 Buy on Beautylish' : '🛍 Buy on Sephora';
+    return `
+    <div class="buy-card">
+      <div class="buy-name">${f.name}</div>
+      <div class="buy-house">${f.house} · ${f.tier}</div>
+      <div class="buy-reason">
+        ${reasons.slice(0,2).map(r => `• ${r}`).join('<br>')}
+      </div>
+      <div class="buy-desc">${f.desc}</div>
+      <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+        <a href="${decantUrl}" target="_blank" style="flex:1;min-width:120px;text-align:center;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid #2a2a4a;color:#8b9fe8;font-size:12px;font-weight:600;text-decoration:none">
+          💧 Try a Decant
+        </a>
+        <a href="${fullUrl}" target="_blank" style="flex:1;min-width:120px;text-align:center;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--accent);font-size:12px;font-weight:600;text-decoration:none">
+          ${fullLabel}
+        </a>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Suggestions ──
+function submitSuggestion() {
+  const name = document.getElementById('suggestName').value.trim();
+  const house = document.getElementById('suggestHouse').value.trim();
+  const st = document.getElementById('suggestStatus');
+  if (!name || !house) {
+    st.className = 'status-line err'; st.textContent = 'Please fill in fragrance name and house.';
+    return;
+  }
+  // Check if already in catalog
+  const inCat = CATALOG.find(f => f.name.toLowerCase() === name.toLowerCase());
+  if (inCat) {
+    st.className = 'status-line err';
+    st.textContent = `"${name}" is already in the catalog under ${inCat.house}.`;
+    return;
+  }
+  const key = (house + '|' + name).toLowerCase();
+  const existing = suggestions.find(s => (s.house+'|'+s.name).toLowerCase() === key);
+  if (existing) {
+    existing.count++;
+    st.className = 'status-line ok';
+    st.textContent = `Already suggested — request count now ${existing.count}. ${existing.count >= 20 ? '🔥 Hot! This one\'s likely to be added.' : ''}`;
+  } else {
+    suggestions.push({ name, house, reason: document.getElementById('suggestReason').value.trim(), count: 1 });
+    st.className = 'status-line ok'; st.textContent = '✓ Suggestion logged!';
+  }
+  localStorage.setItem('sw_suggestions', JSON.stringify(suggestions));
+  document.getElementById('suggestName').value = '';
+  document.getElementById('suggestHouse').value = '';
+  document.getElementById('suggestReason').value = '';
+  renderSuggestLog();
+}
+
+function renderSuggestLog() {
+  const el = document.getElementById('suggestLog');
+  if (!suggestions.length) {
+    el.innerHTML = '<div style="font-size:13px;color:var(--fg3);font-style:italic">No suggestions yet.</div>';
+    return;
+  }
+  const sorted = [...suggestions].sort((a,b) => b.count - a.count);
+  el.innerHTML = sorted.map(s => `
+    <div class="suggest-log-item">
+      <div>
+        <div class="log-name">${s.name}</div>
+        <div class="log-house">${s.house}</div>
+      </div>
+      <div class="log-count ${s.count >= 20 ? 'hot' : ''}">${s.count} req${s.count!==1?'s':''}</div>
+    </div>
+  `).join('');
+}
+
+// ── Init ──
+setTemp(temp);
+renderWardrobe();
+
+// ══════════ Cloud layer (Supabase) ══════════
+const SUPABASE_URL = 'https://yxjyacekuebwppmuddmn.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_EekpQ0a_7c9vgYGqulnhMA_Z8Ytcuj7';
+let sb = null, currentUser = null, authMode = 'signin';
+try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { console.warn('Supabase unavailable', e); }
+
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function openAuth() { document.getElementById('authMsg').textContent=''; document.getElementById('authModal').classList.add('open'); }
+function closeAuth() { document.getElementById('authModal').classList.remove('open'); }
+function toggleAuthMode() {
+  authMode = authMode === 'signin' ? 'signup' : 'signin';
+  document.getElementById('authTitle').textContent = authMode === 'signin' ? 'Sign in to Scently' : 'Create your Scently account';
+  document.getElementById('authSubmit').textContent = authMode === 'signin' ? 'Sign in' : 'Create account';
+  document.getElementById('authToggle').textContent = authMode === 'signin' ? 'Create account' : 'I have an account';
+  document.getElementById('authMsg').textContent = '';
+}
+async function submitAuth() {
+  const msg = document.getElementById('authMsg');
+  msg.className = ''; msg.textContent = '';
+  if (!sb) { msg.textContent = 'Cloud sync is unavailable right now.'; return; }
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPass').value;
+  if (!email || password.length < 6) { msg.textContent = 'Enter your email and a password of 6+ characters.'; return; }
+  const fn = authMode === 'signin' ? sb.auth.signInWithPassword({ email, password }) : sb.auth.signUp({ email, password });
+  const { data, error } = await fn;
+  if (error) { msg.textContent = error.message; return; }
+  if (authMode === 'signup' && !data.session) {
+    msg.className = 'ok'; msg.textContent = 'Check your email to confirm, then sign in.'; return;
+  }
+  closeAuth();
+}
+async function signOutUser() { if (sb) await sb.auth.signOut(); }
+
+function renderAcct() {
+  const st = document.getElementById('acctStatus'), btn = document.getElementById('acctBtn');
+  if (currentUser) {
+    st.innerHTML = 'Signed in · <span class="acct-email">' + escHtml(currentUser.email) + '</span>';
+    btn.textContent = 'Sign out'; btn.onclick = signOutUser;
+  } else {
+    st.textContent = 'Guest mode · saved on this device only';
+    btn.textContent = 'Sign in to save'; btn.onclick = openAuth;
+  }
+}
+
+function bottleName(id) { const f = CATALOG.find(x => x.id === id); return f ? f.house + ' ' + f.name : id; }
+
+async function loadCloud() {
+  if (!sb || !currentUser) return;
+  try {
+    // wardrobe: union of cloud + this device, then push anything new up
+    const { data: wrows } = await sb.from('wardrobes').select('bottle_id');
+    const cloud = (wrows || []).map(r => r.bottle_id).filter(id => CATALOG.some(f => f.id === id));
+    const merged = Array.from(new Set([...cloud, ...wardrobe]));
+    const toPush = merged.filter(id => !cloud.includes(id));
+    if (toPush.length) await sb.from('wardrobes').upsert(toPush.map(id => ({ user_id: currentUser.id, bottle_id: id })));
+    wardrobe = merged; saveWardrobe(); renderWardrobe();
+
+    // community wear reports
+    const { data: reps } = await sb.from('wear_reports').select('*').order('created_at', { ascending: false }).limit(1000);
+    wearReports = {};
+    (reps || []).forEach(r => {
+      (wearReports[r.bottle_id] = wearReports[r.bottle_id] || []).push({
+        tempRange: r.temp_range || '?', note: r.note || '', proj: r.proj || 0, lon: r.lon || 0,
+        date: new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      });
+    });
+    saveWearReports();
+
+    // combo votes: community totals + my own vote
+    const [{ data: tally }, { data: mine }] = await Promise.all([
+      sb.rpc('combo_tally'), sb.from('combo_votes').select('combo_key,vote')
+    ]);
+    ratings = {};
+    (tally || []).forEach(t => { ratings[t.combo_key] = { up: Number(t.up), down: Number(t.down), myVote: null }; });
+    (mine || []).forEach(v => { (ratings[v.combo_key] = ratings[v.combo_key] || { up: 0, down: 0, myVote: null }).myVote = v.vote; });
+    saveRatings();
+    renderSolo(); renderCombos();
+  } catch (e) { console.warn('Cloud load failed', e); }
+}
+
+if (sb) {
+  sb.auth.onAuthStateChange((_evt, session) => {
+    const prev = currentUser && currentUser.id;
+    currentUser = session ? session.user : null;
+    renderAcct();
+    if (currentUser && currentUser.id !== prev) setTimeout(loadCloud, 0);
+  });
+}
+
+// persist changes to the cloud when signed in (local copy always kept)
+const _addToWardrobe = addToWardrobe;
+addToWardrobe = function (id) {
+  _addToWardrobe(id);
+  if (sb && currentUser) sb.from('wardrobes').upsert({ user_id: currentUser.id, bottle_id: id }).then(r => r.error && console.warn(r.error));
+};
+const _removeFromWardrobe = removeFromWardrobe;
+removeFromWardrobe = function (id) {
+  _removeFromWardrobe(id);
+  if (sb && currentUser) sb.from('wardrobes').delete().eq('user_id', currentUser.id).eq('bottle_id', id).then(r => r.error && console.warn(r.error));
+};
+const _submitWearReport = submitWearReport;
+submitWearReport = function (bottleId, bottleNameArg) {
+  const before = (wearReports[wearKey(bottleId)] || []).length;
+  _submitWearReport(bottleId, bottleNameArg);
+  const list = wearReports[wearKey(bottleId)] || [];
+  if (sb && currentUser && list.length > before) {
+    const r = list[0];
+    sb.from('wear_reports').insert({ user_id: currentUser.id, bottle_id: bottleId, temp_range: String(r.tempRange).slice(0, 20), note: (r.note || '').slice(0, 500), proj: r.proj || 0, lon: r.lon || 0 })
+      .then(x => x.error && console.warn(x.error));
+  }
+};
+const _rateCombo = rateCombo;
+rateCombo = function (key, vote) {
+  if (!(sb && currentUser)) { openAuth(); document.getElementById('authMsg').textContent = 'Sign in to vote on combos.'; return; }
+  _rateCombo(key, vote);
+  const r = ratings[key];
+  const q = (r && r.myVote)
+    ? sb.from('combo_votes').upsert({ user_id: currentUser.id, combo_key: key, vote: r.myVote, updated_at: new Date().toISOString() })
+    : sb.from('combo_votes').delete().eq('user_id', currentUser.id).eq('combo_key', key);
+  q.then(x => x.error && console.warn(x.error));
+};
+const _submitSuggestion = submitSuggestion;
+submitSuggestion = function () {
+  const name = document.getElementById('suggestName').value.trim();
+  const house = document.getElementById('suggestHouse').value.trim();
+  const reason = document.getElementById('suggestReason').value.trim();
+  const before = suggestions.length, beforeCount = suggestions.reduce((a, s) => a + s.count, 0);
+  _submitSuggestion();
+  const after = suggestions.reduce((a, s) => a + s.count, 0);
+  if (sb && name && house && after > beforeCount) {
+    sb.from('suggestions').insert({ name: name.slice(0, 80), house: house.slice(0, 80), reason: reason.slice(0, 500) }).then(x => x.error && console.warn(x.error));
+  }
+};
+renderAcct();
+
+</script>
+
+</body></html>
