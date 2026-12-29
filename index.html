@@ -1723,6 +1723,20 @@ function renderBuy() {
 }
 
 
+function buyLinksHtml(f) {
+  const q = encodeURIComponent(`${f.house} ${f.name}`);
+  const utm = '&utm_source=scently&utm_medium=referral';
+  const decantUrl = `https://decantx.com/search?q=${q}${utm}`;
+  const microUrl  = `https://www.microperfumes.com/search?q=${q}${utm}`;
+  const fullUrl   = `https://www.fragrancenet.com/search?q=${q}${utm}`;
+  const base = 'flex:1;min-width:120px;text-align:center;padding:8px 12px;border-radius:8px;background:var(--surface2);font-size:12px;font-weight:600;text-decoration:none;';
+  return `<div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+    <a href="${decantUrl}" target="_blank" rel="noopener" onclick="trackLink('decantx','${f.id}')" style="${base}border:1px solid #2a2a4a;color:#8b9fe8">💧 Decant on DecantX</a>
+    <a href="${microUrl}" target="_blank" rel="noopener" onclick="trackLink('microperfumes','${f.id}')" style="${base}border:1px solid #2a2a4a;color:#8b9fe8">🧪 Try on Micro Perfumes</a>
+    <a href="${fullUrl}" target="_blank" rel="noopener" onclick="trackLink('fragrancenet','${f.id}')" style="${base}border:1px solid var(--border);color:var(--accent)">🛍 Buy on FragranceNet</a>
+  </div>`;
+}
+
 // ── Partner link click tracking (anonymous counts only) ──
 function trackLink(partner, bottleId) {
   try {
@@ -1779,7 +1793,7 @@ function renderNotes() {
       + '<div class="buy-house">' + escHtml(f.house) + ' · ' + escHtml(f.tier || '') + '</div>'
       + '<div class="buy-desc">' + escHtml(f.desc) + '</div>'
       + '<div class="buy-house" style="margin-top:6px">Notes: ' + (f.notes || []).map(escHtml).join(', ') + ' · Best ' + f.tempMin + '–' + f.tempMax + '°F</div>'
-      + '<div style="margin-top:10px">' + (owned ? '<span class="status-line ok">✓ In your wardrobe</span>' : '<button class="btn btn-secondary btn-sm" onclick="addToWardrobe(\'' + f.id + '\'); renderNotes()">+ Add to wardrobe</button>') + '</div></div>';
+      + (owned ? '<div style="margin-top:10px"><span class="status-line ok">✓ In your wardrobe</span></div>' : '') + buyLinksHtml(f) + '</div>';
   }).join('') || '<div class="card"><span class="empty-wardrobe">No bottle has all of those notes. Try removing one.</span></div>';
 }
 
