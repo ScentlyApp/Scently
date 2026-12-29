@@ -489,6 +489,7 @@
       <button class="tab active" onclick="switchTab('wardrobe')">My Wardrobe</button>
       <button class="tab" onclick="switchTab('solo')">Solo Missions</button>
       <button class="tab" onclick="switchTab('combos')">Layering Combos</button>
+      <button class="tab" onclick="switchTab('notes')">Find by Notes</button>
       <button class="tab" onclick="switchTab('buy')">What to Buy Next</button>
       <button class="tab" onclick="switchTab('learn')">Learn</button>
       <button class="tab" onclick="switchTab('suggest')">Suggest a Scent</button>
@@ -666,6 +667,20 @@
   </div>
 
   <!-- ── BUY NEXT TAB ── -->
+  <div id="tab-notes" class="tab-panel">
+    <div class="card">
+      <div class="card-title">Find Fragrances by Notes</div>
+      <p style="font-size:13px;color:var(--fg2);line-height:1.5;margin-bottom:10px">Tap one or more notes you love. Scently shows bottles that contain all of them. Or type a note to narrow the list.</p>
+      <input type="text" class="search-input" id="notesSearch" placeholder="Type a note, like vanilla, oud or bergamot…" autocomplete="off" oninput="renderNotes()">
+      <div class="wardrobe-chips" id="noteChips" style="margin-top:12px"></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        <div class="status-line" id="notesStatus" style="flex:1"></div>
+        <button class="btn btn-secondary btn-sm" onclick="clearNotes()">Clear</button>
+      </div>
+    </div>
+    <div id="notesResults"></div>
+  </div>
+
   <div id="tab-buy" class="tab-panel">
     <div class="card" style="background:linear-gradient(135deg,#1a1424 0%,#0f1420 100%);border-color:#2a2a4a;margin-bottom:16px">
       <div style="display:flex;gap:14px;align-items:flex-start">
@@ -1204,10 +1219,11 @@ function switchTab(id) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.getElementById('tab-' + id).classList.add('active');
-  const idx = ['wardrobe','solo','combos','buy','learn','suggest'].indexOf(id);
+  const idx = ['wardrobe','solo','combos','notes','buy','learn','suggest'].indexOf(id);
   document.querySelectorAll('.tab')[idx].classList.add('active');
   if (id === 'solo')   renderSolo();
   if (id === 'combos') renderCombos();
+  if (id === 'notes')  renderNotes();
   if (id === 'buy')    renderBuy();
   if (id === 'suggest') renderSuggestLog();
 }
@@ -1713,6 +1729,58 @@ function trackLink(partner, bottleId) {
     if (!sb) return;
     sb.from('link_clicks').insert({ partner: partner, bottle_id: bottleId }).then(function () {}, function () {});
   } catch (e) {}
+}
+
+// ── Find by Notes ──
+let selectedNotes = [];
+function noteKey(n) { return searchNorm(n); }
+function allNoteCounts() {
+  const m = {};
+  CATALOG.forEach(f => (f.notes || []).forEach(n => {
+    const k = noteKey(n); if (!k) return;
+    if (!m[k]) m[k] = { label: n, count: 0 };
+    m[k].count++;
+  }));
+  return m;
+}
+function toggleNote(k) {
+  const i = selectedNotes.indexOf(k);
+  if (i >= 0) selectedNotes.splice(i, 1); else selectedNotes.push(k);
+  renderNotes();
+}
+function clearNotes() {
+  selectedNotes = [];
+  const s = document.getElementById('notesSearch'); if (s) s.value = '';
+  renderNotes();
+}
+function renderNotes() {
+  const chipsEl = document.getElementById('noteChips');
+  const resEl = document.getElementById('notesResults');
+  if (!chipsEl || !resEl) return;
+  const counts = allNoteCounts();
+  const typed = searchNorm((document.getElementById('notesSearch') || {}).value || '');
+  let keys = Object.keys(counts).sort((a, b) => counts[b].count - counts[a].count || a.localeCompare(b));
+  if (typed) keys = keys.filter(k => k.includes(typed) || selectedNotes.includes(k));
+  else keys = keys.slice(0, 40).concat(selectedNotes.filter(k => !keys.slice(0, 40).includes(k)));
+  chipsEl.innerHTML = keys.slice(0, 60).map(k => {
+    const on = selectedNotes.includes(k);
+    return '<span class="chip" style="cursor:pointer;' + (on ? 'background:var(--accent);color:#111;border-color:var(--accent)' : '') + '" onclick="toggleNote(\'' + k.replace(/'/g, '') + '\')">' + escHtml(counts[k].label) + ' <span style="opacity:.6">' + counts[k].count + '</span></span>';
+  }).join('') || '<span class="empty-wardrobe">No notes match that</span>';
+  const st = document.getElementById('notesStatus');
+  if (!selectedNotes.length) { st.textContent = 'Pick a note to see matching bottles.'; resEl.innerHTML = ''; return; }
+  const hits = CATALOG.filter(f => {
+    const have = (f.notes || []).map(noteKey);
+    return selectedNotes.every(k => have.includes(k));
+  });
+  st.textContent = hits.length + ' bottle' + (hits.length === 1 ? '' : 's') + ' with ' + selectedNotes.map(k => counts[k] ? counts[k].label : k).join(' + ');
+  resEl.innerHTML = hits.slice(0, 60).map(f => {
+    const owned = wardrobe.includes(f.id);
+    return '<div class="buy-card"><div class="buy-name">' + escHtml(f.name) + '</div>'
+      + '<div class="buy-house">' + escHtml(f.house) + ' · ' + escHtml(f.tier || '') + '</div>'
+      + '<div class="buy-desc">' + escHtml(f.desc) + '</div>'
+      + '<div class="buy-house" style="margin-top:6px">Notes: ' + (f.notes || []).map(escHtml).join(', ') + ' · Best ' + f.tempMin + '–' + f.tempMax + '°F</div>'
+      + '<div style="margin-top:10px">' + (owned ? '<span class="status-line ok">✓ In your wardrobe</span>' : '<button class="btn btn-secondary btn-sm" onclick="addToWardrobe(\'' + f.id + '\'); renderNotes()">+ Add to wardrobe</button>') + '</div></div>';
+  }).join('') || '<div class="card"><span class="empty-wardrobe">No bottle has all of those notes. Try removing one.</span></div>';
 }
 
 // ── Suggestions ──
